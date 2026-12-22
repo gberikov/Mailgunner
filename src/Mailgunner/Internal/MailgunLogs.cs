@@ -75,12 +75,14 @@ internal sealed class MailgunLogs : IMailgunLogs
         var items = new List<LogEvent>(dto.Items.Count);
         foreach (var item in dto.Items)
         {
-            if (string.IsNullOrWhiteSpace(item?.Id) || string.IsNullOrWhiteSpace(item!.Event))
+            try
             {
-                throw new MailgunnerException(status, body);
+                items.Add(LogEventReader.Read(item) ?? throw new MailgunnerException(status, body));
             }
-
-            items.Add(Project(item));
+            catch (InvalidOperationException)
+            {
+                throw new MailgunnerException(status, body); // An escaped lone surrogate cannot become a string.
+            }
         }
 
         var page = new LogPage(items, dto.Pagination?.Next);
@@ -153,59 +155,5 @@ internal sealed class MailgunLogs : IMailgunLogs
         Attribute = attribute,
         Comparator = comparator,
         Values = values.Select(static v => new LogFilterValueDto { Label = v, Value = v }).ToList(),
-    };
-
-    private static LogEvent Project(LogEventDto dto)
-    {
-        var headers = dto.Message?.Headers;
-        return new LogEvent
-        {
-            Id = dto.Id!,
-            Event = dto.Event!,
-            Timestamp = SuppressionTime.Parse(dto.Timestamp),
-            Domain = dto.Domain?.Name,
-            Recipient = dto.Recipient,
-            RecipientProvider = dto.RecipientProvider,
-            MessageId = headers?.MessageId,
-            From = headers?.From,
-            To = headers?.To,
-            Subject = headers?.Subject,
-            Tags = dto.Tags ?? (IReadOnlyList<string>)Array.Empty<string>(),
-            UserVariables = dto.UserVariables,
-            TemplateName = dto.Template?.Name,
-            Severity = dto.Severity,
-            Reason = dto.Reason,
-            DeliveryStatus = dto.DeliveryStatus is { } delivery ? Project(delivery) : null,
-            StorageKey = dto.Storage?.Key,
-            StorageUrls = dto.Storage?.Url ?? (IReadOnlyList<string>)Array.Empty<string>(),
-            Url = dto.Url,
-            Ip = dto.Ip,
-            Country = dto.Geolocation?.Country,
-            Region = dto.Geolocation?.Region,
-            City = dto.Geolocation?.City,
-            Client = dto.Client is { } client ? Project(client) : null,
-        };
-    }
-
-    private static LogDeliveryStatus Project(LogDeliveryStatusDto dto) => new()
-    {
-        Code = dto.Code,
-        EnhancedCode = dto.EnhancedCode,
-        Message = dto.Message,
-        Description = dto.Description,
-        BounceType = dto.BounceType,
-        AttemptNumber = dto.AttemptNumber,
-        RetrySeconds = dto.RetrySeconds,
-        MxHost = dto.MxHost,
-    };
-
-    private static LogClient Project(LogClientDto dto) => new()
-    {
-        Name = dto.Name,
-        Type = dto.Type,
-        OperatingSystem = dto.OperatingSystem,
-        DeviceType = dto.DeviceType,
-        UserAgent = dto.UserAgent,
-        Bot = dto.Bot,
     };
 }

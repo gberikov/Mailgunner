@@ -84,7 +84,13 @@ public class MailgunLogsTests
         Assert.Equal("1@mg.example.com", e.MessageId);
         Assert.Equal("Hi", e.Subject);
         Assert.Equal("temporary", e.Severity);
-        Assert.Equal("{\"a\":1}", e.UserVariables);
+        Assert.Equal("1", e.UserVariables["a"]);
+        Assert.Equal(Failed, e.Json);
+
+        // The same JSON goes through the webhook reader, so missed webhooks can be taken from the logs.
+        Assert.True(MailgunWebhook.TryParse(e.Json, out var webhook));
+        Assert.Equal(e.Timestamp, webhook.Event.Timestamp);
+        Assert.Equal("1", webhook.Event.UserVariables["a"]);
         Assert.Equal("news", Assert.Single(e.Tags));
         Assert.Equal("welcome", e.TemplateName);
         Assert.Equal(680, e.DeliveryStatus!.Code);
@@ -121,6 +127,7 @@ public class MailgunLogsTests
     [InlineData("{}")]
     [InlineData("{\"items\":[null]}")]
     [InlineData("{\"items\":[{\"id\":\"e1\"}]}")]
+    [InlineData("{\"items\":[{\"id\":\"e1\",\"event\":\"\\ud800\"}]}")]
     public async Task Malformed_response_is_a_protocol_error(string body)
     {
         var (client, _) = WebhookHarness.BuildClient(body: body);

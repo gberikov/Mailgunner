@@ -5,7 +5,7 @@ Lightweight, modern, unofficial .NET client for the [Mailgun](https://www.mailgu
 
 > Sending (single, templated, personalized batches, MIME), logs, stored templates, suppression lists and
 > allowlist, domain webhook management,
-> webhook signature verification, named clients, one-click List-Unsubscribe, stream attachments and a
+> webhook parsing and signature verification, named clients, one-click List-Unsubscribe, stream attachments and a
 > safe-by-default send retry mode. Per-version changes are in the
 > [changelog](https://github.com/gberikov/Mailgunner/blob/master/CHANGELOG.md).
 
@@ -22,6 +22,7 @@ Lightweight, modern, unofficial .NET client for the [Mailgun](https://www.mailgu
 
 ```bash
 dotnet add package Mailgunner
+dotnet add package Mailgunner.AspNetCore # optional: an endpoint for Mailgun webhooks
 ```
 
 > Releases are published on `v*` tags; see [docs/RELEASING.md](https://github.com/gberikov/Mailgunner/blob/master/docs/RELEASING.md).
@@ -69,7 +70,8 @@ NuGet package page.
 | [Multiple named clients](https://github.com/gberikov/Mailgunner/blob/master/docs/named-clients.md) | Several Mailgun identities in one application, each with its own domain, key, region and retry settings. |
 | [Automatic retry & backoff](https://github.com/gberikov/Mailgunner/blob/master/docs/retry.md) | What is retried and what is not, `SendRetryMode`, `Retry-After`, the mandatory wait cap, tuning. |
 | [Suppression lists](https://github.com/gberikov/Mailgunner/blob/master/docs/suppressions.md) | Bounces, unsubscribes, complaints and the allowlist — list, get, add, remove, clear, and how paging works. |
-| [Webhooks](https://github.com/gberikov/Mailgunner/blob/master/docs/webhooks.md) | Managing domain webhook registrations, and verifying incoming webhook signatures. |
+| [Webhooks](https://github.com/gberikov/Mailgunner/blob/master/docs/webhooks.md) | Managing domain webhook registrations; receiving, verifying and reading webhooks, with a ready ASP.NET Core endpoint. |
+| [Testing your code](https://github.com/gberikov/Mailgunner/blob/master/docs/testing.md) | Test doubles, checking the request without the network, signed webhook bodies. |
 | [Limitations & API coverage](https://github.com/gberikov/Mailgunner/blob/master/docs/limitations.md) | Trimming/AOT, duplicate delivery, timeouts, large imports — and which Mailgun endpoints are implemented. |
 | [Building from source](https://github.com/gberikov/Mailgunner/blob/master/docs/contributing.md) | Build and test commands, opt-in live integration tests, project layout. |
 | [Releasing](https://github.com/gberikov/Mailgunner/blob/master/docs/RELEASING.md) | How a version is tagged and published. |

@@ -23,7 +23,7 @@ var query = new LogQuery
     Start = DateTimeOffset.UtcNow.AddDays(-7),
     PageSize = 100,
 };
-query.Events.Add("failed");
+query.Events.Add(MailgunEventNames.Failed);
 query.Filters.Add(new LogFilter("severity", "=", "permanent"));
 query.Filters.Add(new LogFilter("tag", "=", "spring-sale"));
 ```
@@ -40,4 +40,6 @@ query.Filters.Add(new LogFilter("tag", "=", "spring-sale"));
 - **Paging.** `ListAsync` follows every page. `ListPageAsync` returns one `LogPage`; pass its `NextToken`
   with the same query for the next one while `HasMore` is true.
 - **`StorageKey`** of an event is what [reading or resending a stored message](https://github.com/gberikov/Mailgunner/blob/master/docs/messages.md) takes.
+- **`Json`** is the event as Mailgun sent it. `MailgunWebhook.TryParse` reads it back into a `LogEvent`, so
+  stored events from the logs and from webhooks go through the same code.
 - Opens and clicks can come from programs that scan mail: check `Client.Bot` before counting people.

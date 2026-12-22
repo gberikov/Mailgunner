@@ -40,6 +40,9 @@ await client.Suppressions.Complaints.ClearAsync(ct);                            
   unsubscribe's `Tags`) as JSON. **`AddRangeAsync`** sends many entries as a JSON array (chunked by 1000
   per request). **`RemoveAsync`** deletes a single address; **`ClearAsync`** deletes every entry on the
   list.
+- **`RemoveIfExistsAsync`** is for synchronizing: it returns `false` instead of throwing when the address is
+  not on the list. Mailgun answers `404` for a wrong domain or region too, so after a `404` the method reads
+  one entry of the list; a wrong configuration still throws.
 - Any non-success response — including a not-found `GetAsync`/`RemoveAsync` — surfaces a
   `MailgunnerException` carrying the HTTP status code and raw response body.
 - Malformed success responses also throw `MailgunnerException`: a missing `items` array, an entry

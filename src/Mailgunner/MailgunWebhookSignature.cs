@@ -15,6 +15,7 @@ namespace Mailgunner;
 /// consumer's responsibility either way, and are only sound together with the freshness check:
 /// Mailgun signs <c>timestamp + token</c> with no separator, so moving a digit across the boundary
 /// yields a "new" token under the same valid signature, with a timestamp far from the current time.
+/// The signature does not cover the event itself, so a check of the event id does not replace the token check.
 /// </remarks>
 public static class MailgunWebhookSignature
 {

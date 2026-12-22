@@ -35,6 +35,7 @@ for the event type it uses, so it never touches yours.
 | Path | Purpose |
 |------|---------|
 | `src/Mailgunner/` | The publishable library. |
+| `src/Mailgunner.AspNetCore/` | The publishable webhook endpoint for ASP.NET Core. |
 | `tests/Mailgunner.Tests/` | Offline xUnit test suite. |
 | `tests/Mailgunner.NetFxTests/` | net48 tests exercising the netstandard2.0 build (Windows CI leg). |
 | `tests/Mailgunner.IntegrationTests/` | Opt-in live tests against a real Mailgun account (see above). |
