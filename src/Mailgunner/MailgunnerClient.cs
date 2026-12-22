@@ -25,6 +25,9 @@ internal sealed class MailgunnerClient : IMailgunnerClient
         _domain = Uri.EscapeDataString(options.Value.Domain.Trim());
         Suppressions = new MailgunSuppressions(HttpClient, _domain);
         Webhooks = new MailgunWebhooks(HttpClient, _domain);
+        Messages = new MailgunMessages(HttpClient, _domain);
+        Logs = new MailgunLogs(HttpClient, options.Value.Domain.Trim());
+        Templates = new MailgunTemplates(HttpClient, _domain);
     }
 
     /// <inheritdoc />
@@ -32,6 +35,15 @@ internal sealed class MailgunnerClient : IMailgunnerClient
 
     /// <inheritdoc />
     public IMailgunWebhooks Webhooks { get; }
+
+    /// <inheritdoc />
+    public IMailgunMessages Messages { get; }
+
+    /// <inheritdoc />
+    public IMailgunLogs Logs { get; }
+
+    /// <inheritdoc />
+    public IMailgunTemplates Templates { get; }
 
     /// <summary>
     /// Gets the configured typed HTTP client backing this client. Exposed to the test project
@@ -46,7 +58,30 @@ internal sealed class MailgunnerClient : IMailgunnerClient
         CancellationToken cancellationToken = default)
     {
         using var content = MailgunMessageContent.Build(message);
-        return await SendContentAsync(content, cancellationToken).ConfigureAwait(false);
+        return await SendContentAsync("messages", content, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<SendResult> SendMimeAsync(
+        MailgunMimeMessage message,
+        CancellationToken cancellationToken = default)
+    {
+        Guard.NotNull(message, nameof(message));
+        if (!MailgunMessageContent.HasAnyRecipient(message.To))
+        {
+            throw new ArgumentException("At least one recipient is required.", nameof(message));
+        }
+
+        using var content = new MultipartFormDataContent();
+        foreach (var recipient in message.To)
+        {
+            MailgunMessageContent.AddRecipient(content, "to", recipient);
+        }
+
+        MailgunOptionsContent.AddFile(content, "message", message.Mime);
+        MailgunOptionsContent.Append(
+            content, message.Options, Array.Empty<MailgunFile>(), Array.Empty<MailgunFile>(), replyTo: null);
+        return await SendContentAsync("messages.mime", content, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -70,7 +105,7 @@ internal sealed class MailgunnerClient : IMailgunnerClient
                 using var content = MailgunBatchContent.BuildChunk(message, chunk, templateVariables);
                 cancellationToken.ThrowIfCancellationRequested();
                 requestStarted = true;
-                results.Add(await SendContentAsync(content, cancellationToken).ConfigureAwait(false));
+                results.Add(await SendContentAsync("messages", content, cancellationToken).ConfigureAwait(false));
             }
             catch (MailgunnerException ex)
             {
@@ -90,61 +125,8 @@ internal sealed class MailgunnerClient : IMailgunnerClient
         return results;
     }
 
-    /// <summary>
-    /// POSTs <paramref name="content"/> to the domain's messages endpoint and parses the response into
-    /// a <see cref="SendResult"/>, throwing <see cref="MailgunnerException"/> on a non-success response
-    /// or an unparseable success body. Shared by single and batch send so both honor the same error
-    /// contract.
-    /// </summary>
-    private async Task<SendResult> SendContentAsync(
-        HttpContent content,
-        CancellationToken cancellationToken)
-    {
-        var request = new HttpRequestMessage(
-            HttpMethod.Post, new Uri($"v3/{_domain}/messages", UriKind.Relative))
-        {
-            Content = content,
-        };
-        MailgunRequestMarkers.MarkAsSend(request);
-
-        var (status, body) = await MailgunHttp.SendAsync(HttpClient, request, cancellationToken).ConfigureAwait(false);
-
-        if (TryParseResult(body, out var result))
-        {
-            return result;
-        }
-
-        throw new MailgunnerException(status, body);
-    }
-
-    private static bool TryParseResult(string body, out SendResult result)
-    {
-        result = null!;
-
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return false;
-        }
-
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(body);
-            var root = document.RootElement;
-            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !root.TryGetProperty("id", out var id)
-                || !root.TryGetProperty("message", out var messageElement)
-                || id.ValueKind != System.Text.Json.JsonValueKind.String
-                || messageElement.ValueKind != System.Text.Json.JsonValueKind.String)
-            {
-                return false;
-            }
-
-            result = new SendResult(id.GetString()!, messageElement.GetString()!);
-            return true;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return false;
-        }
-    }
+    private Task<SendResult> SendContentAsync(
+        string endpoint, HttpContent content, CancellationToken cancellationToken) =>
+        MailgunHttp.SendMessageAsync(
+            HttpClient, new Uri($"v3/{_domain}/{endpoint}", UriKind.Relative), content, cancellationToken);
 }

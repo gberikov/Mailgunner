@@ -1,13 +1,13 @@
 namespace Mailgunner;
 
 /// <summary>
-/// Operations on a single suppression list type (bounces, unsubscribes, or complaints) for the
-/// configured domain. These are JSON endpoints, independent of the sending pipeline. Large lists are
+/// Operations on a single suppression list type (bounces, unsubscribes, complaints, or the allowlist) for
+/// the configured domain. They are independent of the sending pipeline. Large lists are
 /// read by following an opaque pagination pointer; <see cref="ListAsync"/> does this transparently while
 /// <see cref="ListPageAsync(int?, CancellationToken)"/> exposes a single page for
 /// callers that drive paging themselves.
 /// </summary>
-/// <typeparam name="TEntry">The entry type for this list (<see cref="Bounce"/>, <see cref="Unsubscribe"/>, or <see cref="Complaint"/>).</typeparam>
+/// <typeparam name="TEntry">The entry type for this list (<see cref="Bounce"/>, <see cref="Unsubscribe"/>, <see cref="Complaint"/>, or <see cref="AllowlistEntry"/>).</typeparam>
 public interface ISuppressionList<TEntry>
 {
     /// <summary>
@@ -60,7 +60,7 @@ public interface ISuppressionList<TEntry>
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Adds an entry to the list. The address plus any list-appropriate optional fields are sent as JSON;
+    /// Adds an entry to the list. The address plus any list-appropriate optional fields are sent;
     /// any server-populated fields on <paramref name="entry"/> (such as <c>CreatedAt</c>) are ignored.
     /// </summary>
     /// <param name="entry">The entry to add; its address is required (non-blank).</param>
@@ -75,7 +75,7 @@ public interface ISuppressionList<TEntry>
 
     /// <summary>
     /// Adds several entries to the list. Entries are sent as a JSON array in requests of at most 1000
-    /// entries each (Mailgun's per-request limit), issued sequentially in order; the first non-success
+    /// entries each (Mailgun's per-request limit; the allowlist takes one entry per request), issued sequentially in order; the first non-success
     /// response throws and stops the remaining requests (entries already accepted are not rolled back).
     /// An empty sequence is a no-op.
     /// </summary>

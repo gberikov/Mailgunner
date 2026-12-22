@@ -1,8 +1,8 @@
 # Automatic retry & backoff
 [← All Mailgunner docs](https://github.com/gberikov/Mailgunner/blob/master/README.md#documentation)
 
-Resilience is **on by default**. Sends retry rate-limit rejections; suppression and webhook operations
-also retry transient server and transport failures:
+Resilience is **on by default**. Sends retry rate-limit rejections; every other operation
+(suppressions, webhooks, logs, templates, and so on) also retries transient server and transport failures:
 
 ```csharp
 services.AddMailgunner("mg.example.com", sendingKey, MailgunRegion.Us);
@@ -13,11 +13,12 @@ services.AddMailgunner("mg.example.com", sendingKey, MailgunRegion.Us);
 - **Sends are special** — `POST /messages` is not idempotent, so by default a send is retried **only on a
   rate limit**, `429` or `420` (`Retry.SendRetryMode = SendRetryMode.Safe`). Mailgun returns `420` when the
   recipients limit of `/messages` is reached. Set `SendRetryMode.Full` to retry sends on 408/5xx and transport
-  faults too, accepting the risk of duplicate delivery. Suppression and webhook requests always use the full policy.
+  faults too, accepting the risk of duplicate delivery. `SendMimeAsync` and `Messages.ResendAsync` are sends too. All other
+  requests always use the full policy.
 - **A retried management call can report its own success as an error.** If the first response is lost (a
   timeout or `504`) after Mailgun applied the change, the retry sees the new state: `RemoveAsync` and
-  `Webhooks.DeleteAsync` then throw with `404`, and `Webhooks.CreateAsync` can be rejected because the
-  webhook already exists. If you only need the end state, treat a `404` from a delete as done.
+  `Webhooks.DeleteAsync` then throw with `404`, and `Webhooks.CreateAsync` or `Templates.CreateAsync` can be
+  rejected because the webhook or template already exists. If you only need the end state, treat a `404` from a delete as done.
 - **Retried** — HTTP `429`, `420`, `408`, and any `5xx`, plus transport-level faults with no response
   (timeout, connection reset/refused, DNS failure).
 - **Never retried** — a `4xx` other than `408`/`420`/`429` (for example `400`/`401`/`403`/`404`) surfaces immediately as

@@ -54,3 +54,19 @@ await client.Suppressions.Complaints.ClearAsync(ct);                            
 services.AddMailgunner(configuration.GetSection("Mailgun")).RemoveAllLoggers();
 ```
 
+## Allowlist
+
+`Suppressions.Allowlist` is the opposite list: addresses and domains that Mailgun never adds to *bounces*,
+even after a permanent failure. It does not affect unsubscribes and complaints. The operations are the same:
+
+```csharp
+await client.Suppressions.Allowlist.AddAsync(new AllowlistEntry { Value = "user@example.com" }, ct);
+await client.Suppressions.Allowlist.AddAsync(new AllowlistEntry { Value = "example.org" }, ct); // a whole domain
+await client.Suppressions.Allowlist.RemoveAsync("example.org", ct);
+```
+
+- A `Value` with an `@` is an address; without one it is a domain.
+- Mailgun accepts one entry per request here, so `AddRangeAsync` sends one request per entry. If it fails
+  midway, the earlier entries are already added.
+- `Reason`, `Type` and `CreatedAt` come from Mailgun and are ignored when adding.
+

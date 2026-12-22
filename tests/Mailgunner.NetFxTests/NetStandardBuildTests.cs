@@ -136,4 +136,25 @@ public class NetStandardBuildTests
 
         Assert.NotNull(BatchSendProgress.FromException(ex));
     }
+
+    [Fact]
+    public async Task Logs_and_template_paging_work_on_net_framework()
+    {
+        var stub = new NetFxStubHandler(
+            (HttpStatusCode.OK, "{\"items\":[{\"id\":\"1\",\"event\":\"delivered\",\"@timestamp\":\"2024-07-08T16:30:18.530Z\"}],\"pagination\":{}}"),
+            (HttpStatusCode.OK, "{\"items\":[{\"name\":\"a\"}],\"paging\":{\"next\":\"https://api.mailgun.net/v3/x/templates?page=next&p=a\"}}"),
+            (HttpStatusCode.OK, "{\"items\":[],\"paging\":{}}"));
+        var client = BuildClient(stub);
+
+        var page = await client.Logs.ListPageAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var names = new List<string>();
+        await foreach (var template in client.Templates.ListAsync(cancellationToken: TestContext.Current.CancellationToken))
+        {
+            names.Add(template.Name);
+        }
+
+        Assert.Equal(new DateTimeOffset(2024, 7, 8, 16, 30, 18, 530, TimeSpan.Zero), Assert.Single(page.Items).Timestamp);
+        Assert.Equal("a", Assert.Single(names));
+        Assert.Equal(3, stub.Requests);
+    }
 }

@@ -1,59 +1,58 @@
 namespace Mailgunner.Internal;
 
 /// <summary>
-/// The single generic implementation of <see cref="ISuppressionList{TEntry}"/> shared by all three list
-/// types. It is parameterized with the read DTO type, the add-body DTO type, a DTO-to-model projection,
-/// an entry-to-add-body factory, and the source-generated JSON type metadata, so one class serves
-/// bounces, unsubscribes, and complaints. All requests reuse the client's configured
+/// The single generic implementation of <see cref="ISuppressionList{TEntry}"/> shared by every list
+/// type. It is parameterized with the read DTO type, a DTO-to-model projection, an add-body factory,
+/// and the source-generated JSON type metadata, so one class serves bounces, unsubscribes, complaints,
+/// and the allowlist. All requests reuse the client's configured
 /// <see cref="HttpClient"/> (region base URL + Basic auth); failures surface the single
 /// <see cref="MailgunnerException"/>.
 /// </summary>
 /// <typeparam name="TEntry">The public entry model (e.g. <see cref="Bounce"/>).</typeparam>
 /// <typeparam name="TDto">The read wire DTO (e.g. <see cref="BounceDto"/>).</typeparam>
-/// <typeparam name="TAddDto">The add-body wire DTO (e.g. <see cref="AddBounceDto"/>).</typeparam>
-internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressionList<TEntry>
+internal sealed class MailgunSuppressionList<TEntry, TDto> : ISuppressionList<TEntry>
     where TDto : class
 {
     private readonly HttpClient _httpClient;
     private readonly string _domain;
     private readonly string _listSegment;
     private readonly Func<TDto, TEntry> _project;
-    private readonly Func<TEntry, TAddDto> _toAddBody;
+    private readonly Func<IReadOnlyList<TEntry>, HttpContent> _toAddContent;
+    private readonly int _maxAddPerRequest;
     private readonly Func<TEntry, string?> _addressOf;
     private readonly System.Text.Json.Serialization.Metadata.JsonTypeInfo<PageDto<TDto>> _pageTypeInfo;
     private readonly System.Text.Json.Serialization.Metadata.JsonTypeInfo<TDto> _entryTypeInfo;
-    private readonly System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<TAddDto>> _addTypeInfo;
 
-    /// <summary>Initializes a new instance of the <see cref="MailgunSuppressionList{TEntry, TDto, TAddDto}"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="MailgunSuppressionList{TEntry, TDto}"/> class.</summary>
     /// <param name="httpClient">The configured typed HTTP client.</param>
     /// <param name="domain">The sending domain (already trimmed).</param>
-    /// <param name="listSegment">The list path segment: <c>bounces</c>, <c>unsubscribes</c>, or <c>complaints</c>.</param>
+    /// <param name="listSegment">The list path segment: <c>bounces</c>, <c>unsubscribes</c>, <c>complaints</c>, or <c>whitelists</c>.</param>
     /// <param name="project">Maps a read DTO to its public entry model.</param>
-    /// <param name="toAddBody">Maps an entry to its add-body DTO.</param>
+    /// <param name="toAddContent">Builds the body of one add request.</param>
+    /// <param name="maxAddPerRequest">The most entries one add request can carry.</param>
     /// <param name="addressOf">Extracts an entry's address for pre-request validation on add.</param>
     /// <param name="pageTypeInfo">JSON metadata for the paged read DTO.</param>
     /// <param name="entryTypeInfo">JSON metadata for the single read DTO.</param>
-    /// <param name="addTypeInfo">JSON metadata for the add-body DTO list (the wire body is a JSON array).</param>
     public MailgunSuppressionList(
         HttpClient httpClient,
         string domain,
         string listSegment,
         Func<TDto, TEntry> project,
-        Func<TEntry, TAddDto> toAddBody,
+        Func<IReadOnlyList<TEntry>, HttpContent> toAddContent,
+        int maxAddPerRequest,
         Func<TEntry, string?> addressOf,
         System.Text.Json.Serialization.Metadata.JsonTypeInfo<PageDto<TDto>> pageTypeInfo,
-        System.Text.Json.Serialization.Metadata.JsonTypeInfo<TDto> entryTypeInfo,
-        System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<TAddDto>> addTypeInfo)
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo<TDto> entryTypeInfo)
     {
         _httpClient = httpClient;
         _domain = domain;
         _listSegment = listSegment;
         _project = project;
-        _toAddBody = toAddBody;
+        _toAddContent = toAddContent;
+        _maxAddPerRequest = maxAddPerRequest;
         _addressOf = addressOf;
         _pageTypeInfo = pageTypeInfo;
         _entryTypeInfo = entryTypeInfo;
-        _addTypeInfo = addTypeInfo;
     }
 
     /// <inheritdoc />
@@ -116,9 +115,6 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
         return ProjectEntry(dto, status, body);
     }
 
-    /// <summary>The Mailgun-documented maximum number of add entries accepted per JSON-array request.</summary>
-    private const int MaxAddPerRequest = 1000;
-
     /// <inheritdoc />
     public Task AddAsync(
         TEntry entry,
@@ -139,7 +135,7 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
     {
         Guard.NotNull(entries, nameof(entries));
 
-        var bodies = new List<TAddDto>();
+        var accepted = new List<TEntry>();
         foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -148,19 +144,15 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
                 throw new ArgumentException("Every entry must be non-null with a non-blank address.", nameof(entries));
             }
 
-            bodies.Add(_toAddBody(entry));
+            accepted.Add(entry);
         }
 
-        for (var start = 0; start < bodies.Count; start += MaxAddPerRequest)
+        for (var start = 0; start < accepted.Count; start += _maxAddPerRequest)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var json = System.Text.Json.JsonSerializer.Serialize(
-                bodies.GetRange(start, Math.Min(MaxAddPerRequest, bodies.Count - start)), _addTypeInfo);
-            var request = new HttpRequestMessage(HttpMethod.Post, RootUri())
-            {
-                Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
-            };
+            var chunk = accepted.GetRange(start, Math.Min(_maxAddPerRequest, accepted.Count - start));
+            var request = new HttpRequestMessage(HttpMethod.Post, RootUri()) { Content = _toAddContent(chunk) };
 
             await MailgunHttp.SendAsync(_httpClient, request, cancellationToken).ConfigureAwait(false);
         }

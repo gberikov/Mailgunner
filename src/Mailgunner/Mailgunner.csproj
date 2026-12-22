@@ -7,8 +7,10 @@
     <!-- Validates the net10.0 and netstandard2.0 surfaces against each other on pack, and
          against the last published version, so a breaking API change fails the pack. Bump the
          baseline to the version just released after every release. CompatibilitySuppressions.xml
-         accepts one known difference: 0.2.0 had a net8.0 asset, now served by netstandard2.0, where
-         enums do not implement ISpanFormattable. Delete that file when the baseline is bumped. -->
+         accepts two known differences: 0.2.0 had a net8.0 asset, now served by netstandard2.0, where
+         enums do not implement ISpanFormattable (CP0008); and IMailgunnerClient and
+         IMailgunSuppressions gained members, which only their own implementers notice (CP0006;
+         netstandard2.0 has no default interface members to soften it). Delete that file when the baseline is bumped. -->
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>0.2.0</PackageValidationBaselineVersion>
 

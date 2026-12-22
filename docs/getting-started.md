@@ -92,14 +92,14 @@ secrets, or your secret store. They all land in the same section.
 
 For **sending**, prefer a **Domain Sending Key**, supplied from configuration or environment.
 It grants only `POST /messages` and `/messages.mime` for its domain. It does **not** authorize
-suppression-list or webhook-management operations. Those need an API key with the corresponding
+suppression, webhook, log, template, or stored-message operations. Those need an API key with the corresponding
 read/write permissions; the primary account key has broad account access.
 See [Mailgun authentication](https://documentation.mailgun.com/docs/mailgun/api-reference/mg-auth).
 
 | Operation | Credential |
 |---|---|
-| `SendAsync`, `SendBatchAsync` | Domain Sending Key, or an API key authorized to send |
-| `Suppressions.*`, `Webhooks.*` | API key authorized for these management operations |
+| `SendAsync`, `SendBatchAsync`, `SendMimeAsync` | Domain Sending Key, or an API key authorized to send |
+| `Suppressions.*`, `Webhooks.*`, `Logs.*`, `Templates.*`, `Messages.*` | API key authorized for these management operations |
 | `MailgunWebhookSignature.Verify` | HTTP webhook signing key, not either API key above |
 
 Use separate named clients when one application needs both sending and administration:

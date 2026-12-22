@@ -3,7 +3,7 @@
 
 - **No trimming/AOT guarantee.** Template and recipient variables (`t:variables`, `recipient-variables`) are
   serialized with reflection-based `System.Text.Json`; in a Native AOT app that path throws at runtime. The
-  suppression and webhook DTOs use source generation and are unaffected.
+  DTOs of all other operations use source generation and are unaffected.
 - **.NET 8 and 9** are out of support and have no dedicated build. NuGet gives such apps the
   `netstandard2.0` one, together with the 10.0.x `Microsoft.Extensions.*` packages.
 - **Duplicate delivery vs. retries.** A send is retried only on HTTP 429/420 by default (`SendRetryMode.Safe`); with
@@ -35,27 +35,30 @@
 
 Mailgunner focuses on sending. The following matrix describes HTTP endpoint coverage, not just
 convenience methods such as automatic batching. Compared with the Mailgun Send OpenAPI on 2026-12-22
-(21 of its 267 operations are implemented):
+(46 of its 267 operations are implemented):
 
 | API area | Implemented | Remaining |
 |---|---|---|
-| Messages | Component-based send (plain, template, personalized batch) | MIME send, stored-message retrieval/resend, queue status, deleting scheduled mail |
-| Bounces, unsubscribes, complaints | List/get/add/delete/clear; JSON additions in chunks | CSV import |
+| Messages | Send (plain, template, personalized batch, MIME), read/resend a stored message, queue status, deleting scheduled mail | — |
+| Bounces, unsubscribes, complaints, allowlist | List/get/add/delete/clear | CSV import |
 | Domain webhooks | v3 list/get/create/update/delete | v4 operations |
 | Account webhooks | — | All operations |
-| Logs, Metrics, Tags | — | Queries, reporting, tag management |
-| Templates | Referencing a stored template when sending | Account/domain template and version management |
-| Domains, routing, mailing lists, allowlist, IPs, account administration | — | These API areas |
+| Logs | Query with filters and paging | Aggregates and metric events |
+| Metrics, Tags | — | Reporting, tag management |
+| Domain templates | Templates and versions: list/get/create/update/copy/rename/delete | — |
+| Account templates | — | All operations |
+| Domains, routing, mailing lists, IPs, alerts, limits, account administration | — | These API areas |
 
 Smaller gaps inside the implemented areas:
 
 - `MailgunBatchMessage` has no `Cc`, `Bcc` or AMP body.
+- `LogEvent` has the commonly used fields, not every field Mailgun records.
 - Suppression lists cannot be filtered by address prefix (the `term` query parameter).
 - `Options.Tracking` is on/off only; for `htmlonly` use `Options.TrackingClicks`.
 
 See the [Mailgun API reference](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun).
-The legacy Events API is deprecated in favor of Logs. The library currently parses neither Logs nor
-incoming webhook event payloads; `MailgunWebhookSignature` verifies supplied signature fields only.
+The separate Mailgun products Validate, Optimize, and Inspect are not covered at all.
+The legacy Events API is deprecated in favor of Logs. The library does not parse incoming webhook event payloads; `MailgunWebhookSignature` verifies supplied signature fields only.
 Consumers own payload parsing and token-reuse storage (shared and atomic across application instances).
 Implemented response models are typed; arbitrary `object` values are confined to outgoing custom
 template/recipient data, not API responses.
