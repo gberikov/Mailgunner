@@ -23,9 +23,8 @@ updates:
       # advisories — still come through; only the major jump is ignored.
       - dependency-name: "System.Text.Json"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.Extensions.Http"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.Extensions.Options.ConfigurationExtensions"
+      # Every Microsoft.Extensions.* package, also those of the tests and the sample: they share one version.
+      - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Bcl.TimeProvider"
         update-types: ["version-update:semver-major"]
