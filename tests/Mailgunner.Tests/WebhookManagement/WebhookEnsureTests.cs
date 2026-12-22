@@ -13,33 +13,59 @@ public class WebhookEnsureTests
         WebhookEventType.Delivered, WebhookEventType.PermanentFail, WebhookEventType.Opened, WebhookEventType.Delivered,
     };
 
-    private static (IMailgunnerClient Client, StubHttpMessageHandler Stub) Build(string list)
+    private static (IMailgunnerClient Client, StubHttpMessageHandler Stub) Build(string list, string added = "{}")
     {
-        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, WebhookHarness.Envelope(Url))
+        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, added)
         {
             ResponseSelector = i => i == 0 ? (HttpStatusCode.OK, list) : null,
         };
         return (WebhookHarness.BuildClient(stub), stub);
     }
 
+    private static string Webhooks(params (string Token, string Urls)[] items) =>
+        "{\"webhooks\":{" + string.Join(",", items.Select(i => "\"" + i.Token + "\":{\"urls\":[\"" + i.Urls.Replace(" ", "\",\"", StringComparison.Ordinal) + "\"]}")) + "}}";
+
     [Fact]
-    public async Task Adds_only_what_is_missing_and_keeps_other_urls()
+    public async Task Adds_only_what_is_missing_and_never_sends_other_urls()
     {
+        const string other = "https://other.example.com/";
         var (client, stub) = Build(
-            "{\"webhooks\":{\"delivered\":{\"urls\":[\"" + Url + "\"]},\"permanent_fail\":{\"urls\":[\"https://other.example.com/\"]},"
-            + "\"clicked\":{\"urls\":[\"https://other.example.com/\"]}}}");
+            Webhooks(("delivered", Url), ("permanent_fail", other), ("clicked", other)),
+            Webhooks(("delivered", Url), ("permanent_fail", other + " " + Url), ("clicked", other), ("opened", Url)));
 
         var added = await client.Webhooks.EnsureAsync(Url, Wanted);
 
         Assert.Equal(new List<WebhookEventType> { WebhookEventType.PermanentFail, WebhookEventType.Opened }, added);
-        Assert.Equal(3, stub.Requests.Count);
-        Assert.Equal(HttpMethod.Put, stub.Requests[1].Method);
-        Assert.EndsWith("/webhooks/permanent_fail", stub.Requests[1].RequestUri!.AbsolutePath, StringComparison.Ordinal);
-        Assert.Equal("https://other.example.com/," + Url, string.Join(",", stub.Requests[1].Values("url")));
-        Assert.Equal(HttpMethod.Post, stub.Requests[2].Method);
-        Assert.Equal("opened", stub.Requests[2].Value("id"));
+        Assert.Equal(2, stub.Requests.Count);
+        var request = stub.Requests[1];
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("/v4/domains/mg.example.com/webhooks", request.RequestUri!.AbsolutePath);
+        Assert.Equal("application/x-www-form-urlencoded", request.ContentMediaType);
+
+        // A list of URLs in the request would overwrite one that another application adds at the same time.
+        Assert.Equal(
+            "url=https%3A%2F%2Fapp.example.com%2Fhooks%2Fmailgun&event_types=permanent_fail&event_types=opened", request.Body);
     }
 
+    [Fact]
+    public async Task Response_without_the_added_url_is_an_error()
+    {
+        var (client, _) = Build(WebhookHarness.EmptyList, Webhooks(("delivered", Url), ("opened", Url)));
+
+        await Assert.ThrowsAsync<MailgunnerException>(() => client.Webhooks.EnsureAsync(Url, Wanted));
+    }
+
+    [Fact]
+    public async Task Changed_credentials_are_another_url()
+    {
+        const string changed = "https://user:new@app.example.com/hooks/mailgun";
+        const string old = "https://user:old@app.example.com/hooks/mailgun";
+        var (client, stub) = Build(Webhooks(("opened", old)), Webhooks(("opened", old + " " + changed)));
+
+        Assert.Single(await client.Webhooks.EnsureAsync(changed, new[] { WebhookEventType.Opened }));
+
+        Assert.Equal(2, stub.Requests.Count);
+    }
     [Fact]
     public async Task Changes_nothing_when_all_is_in_place()
     {

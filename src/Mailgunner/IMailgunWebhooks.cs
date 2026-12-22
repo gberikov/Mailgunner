@@ -5,7 +5,7 @@ namespace Mailgunner;
 /// callback URLs Mailgun invokes for each delivery event. Reached via
 /// <see cref="IMailgunnerClient.Webhooks"/>. A webhook is keyed by exactly one <see cref="WebhookEventType"/>
 /// and carries one or more callback URLs. These operations target Mailgun's v3 webhook surface (JSON
-/// responses; create/update send form-encoded fields) and are independent of the sending pipeline and of
+/// responses; create/update send form-encoded fields), except <see cref="EnsureAsync"/>, which adds through v4, and are independent of the sending pipeline and of
 /// webhook signature verification (<see cref="MailgunWebhookSignature"/>).
 /// </summary>
 public interface IMailgunWebhooks
@@ -64,6 +64,27 @@ public interface IMailgunWebhooks
     Task<IReadOnlyList<WebhookRegistration>> CreateAsync(
         IEnumerable<WebhookEventType> eventTypes,
         string url,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes sure that Mailgun calls <paramref name="url"/> for every one of the event types: adds what is
+    /// missing and changes nothing when all is in place. It never sends the other URLs back, so it cannot undo
+    /// what someone else registers at the same time. Meant to run at application start.
+    /// </summary>
+    /// <remarks>
+    /// The URL counts as registered only when it is the same including credentials and query. After changing it,
+    /// remove the old one yourself, or Mailgun calls both.
+    /// </remarks>
+    /// <param name="url">The absolute <c>http</c> or <c>https</c> callback URL.</param>
+    /// <param name="eventTypes">The event types the URL must receive; at least one.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>The event types the URL was added to; empty when nothing had to change.</returns>
+    /// <exception cref="ArgumentException">The URL is not an absolute http(s) URL, or no valid event type is given. Thrown before any request.</exception>
+    /// <exception cref="InvalidOperationException">An event type already has three other URLs. Nothing was changed.</exception>
+    /// <exception cref="MailgunnerException">The service returned a non-success response, or one without the added URL.</exception>
+    Task<IReadOnlyList<WebhookEventType>> EnsureAsync(
+        string url,
+        IEnumerable<WebhookEventType> eventTypes,
         CancellationToken cancellationToken = default);
 
     /// <summary>

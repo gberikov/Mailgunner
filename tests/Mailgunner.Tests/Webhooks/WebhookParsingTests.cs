@@ -131,6 +131,15 @@ public class WebhookParsingTests
     }
 
     [Fact]
+    public void Signature_next_to_a_bare_event_is_not_a_signature()
+    {
+        var webhook = Parse(Signed(FailedEvent).Replace("\"event-data\":", "\"event\":\"failed\",\"id\":\"1\",\"x\":", StringComparison.Ordinal));
+
+        Assert.Null(webhook.Signature.Token);
+        Assert.False(Verify(webhook));
+    }
+
+    [Fact]
     public void Unknown_event_keeps_its_name()
     {
         Assert.Equal("teleported", Parse(Signed("""{"event":"teleported","id":"1"}""")).Event.Event);
@@ -190,6 +199,9 @@ public class WebhookParsingTests
     [InlineData("{\"id\":\"1\"}")]
     [InlineData("{\"event\":\" \",\"id\":\"1\"}")]
     [InlineData("{\"event-data\":[],\"signature\":{}}")]
+    [InlineData("{\"event-data\":null,\"event\":\"delivered\",\"id\":\"1\"}")]
+    [InlineData("{\"event\":123,\"id\":\"1\"}")]
+    [InlineData("{\"event\":\"delivered\",\"id\":1}")]
     [InlineData("{\"event\":\"failed\",\"id\":\"1\"")]
     [InlineData("{\"event\":\"failed\",\"id\":\"\\ud800\"}")]
     [InlineData("{\"event\":\"failed\",\"id\":\"1\",\"user-variables\":{\"\\ud800\":\"x\"}}")]

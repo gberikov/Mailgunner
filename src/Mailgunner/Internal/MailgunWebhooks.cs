@@ -10,6 +10,9 @@ namespace Mailgunner.Internal;
 /// </summary>
 internal sealed class MailgunWebhooks : IMailgunWebhooks
 {
+    /// <summary>Mailgun's limit of callback URLs per event type.</summary>
+    private const int MaxUrls = 3;
+
     private readonly HttpClient _httpClient;
     private readonly string _domain;
 
@@ -31,6 +34,11 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
             new HttpRequestMessage(HttpMethod.Get, RootUri()),
             cancellationToken).ConfigureAwait(false);
 
+        return ParseList(status, body);
+    }
+
+    private static List<WebhookRegistration> ParseList(int status, string body)
+    {
         var dto = MailgunHttp.Deserialize(body, WebhookJsonContext.Default.WebhookListDto, status);
         if (dto?.Webhooks is null)
         {
@@ -145,6 +153,70 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<WebhookEventType>> EnsureAsync(
+        string url,
+        IEnumerable<WebhookEventType> eventTypes,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsHttpUrl(url))
+        {
+            throw new ArgumentException("A callback URL must be an absolute http or https URL.", nameof(url));
+        }
+
+        var types = eventTypes?.Distinct().ToList();
+        if (types is null || types.Count == 0)
+        {
+            throw new ArgumentException("At least one event type is required.", nameof(eventTypes));
+        }
+
+        var fields = new List<KeyValuePair<string, string>> { new("url", url) };
+        var missing = new List<WebhookEventType>();
+        types.ForEach(static type => _ = WebhookEventTypes.ToToken(type)); // Rejects Unknown before any request.
+
+        var existing = await ListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var type in types)
+        {
+            var urls = existing.FirstOrDefault(r => r.EventType == type)?.Urls ?? Array.Empty<string>();
+            if (ContainsUrl(urls, url))
+            {
+                continue;
+            }
+
+            if (urls.Count >= MaxUrls)
+            {
+                throw new InvalidOperationException(
+                    $"The event type {type} already has {urls.Count} callback URLs; Mailgun allows {MaxUrls}.");
+            }
+
+            missing.Add(type);
+            fields.Add(new("event_types", WebhookEventTypes.ToToken(type)));
+        }
+
+        if (missing.Count == 0)
+        {
+            return missing;
+        }
+
+        // v4 adds one URL to event types. The v3 update replaces the whole list, so a read followed by an
+        // update would drop a URL registered in between.
+        var (status, body) = await MailgunHttp.SendAsync(
+            _httpClient,
+            new HttpRequestMessage(HttpMethod.Post, new Uri($"v4/domains/{_domain}/webhooks", UriKind.Relative))
+            {
+                Content = new FormUrlEncodedContent(fields),
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        var registered = ParseList(status, body);
+        if (!missing.TrueForAll(type => registered.Exists(r => r.EventType == type && ContainsUrl(r.Urls, url))))
+        {
+            throw new MailgunnerException(status, body);
+        }
+
+        return missing;
+    }
+
+    /// <inheritdoc />
     public async Task<WebhookRegistration> UpdateAsync(
         WebhookEventType eventType,
         IEnumerable<string> urls,
@@ -252,8 +324,17 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         return new WebhookRegistration(eventType, urls!);
     }
 
-    /// <summary>Whether the value is an absolute <c>http</c> or <c>https</c> URL.</summary>
-    internal static bool IsHttpUrl(string? url) =>
+    /// <summary>
+    /// Whether the list has the URL, however its host and default port are spelled. Not <see cref="Uri"/> equality:
+    /// that ignores credentials.
+    /// </summary>
+    private static bool ContainsUrl(IReadOnlyList<string> urls, string url)
+    {
+        var target = new Uri(url).AbsoluteUri;
+        return urls.Any(u => string.Equals(new Uri(u).AbsoluteUri, target, StringComparison.Ordinal));
+    }
+
+    private static bool IsHttpUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 

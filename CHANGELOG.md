@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MailgunWebhook.TryParse` reads an incoming event webhook: the signature fields for
   `MailgunWebhookSignature` and the event as a `LogEvent`, the type `client.Logs` returns.
 - `Mailgunner.AspNetCore`, a new package: `MapMailgunWebhook` maps an endpoint that reads a webhook, verifies
-  its signature, and calls your handler with the event.
+  its signature, and calls your handler with it.
 - `client.Webhooks.EnsureAsync` registers a callback URL for the event types that do not have it yet.
 - `RemoveIfExistsAsync` on every suppression list: an address that is not there is not an error.
 - `MailgunEventNames` has the known values of `LogEvent.Event`.
@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `IMailgunnerClient` and `IMailgunSuppressions` have new members. Code that only calls them is not affected;
+- `IMailgunnerClient`, `IMailgunSuppressions` and `IMailgunWebhooks` have new members. Code that only calls them is not affected;
   your own implementations, such as hand-written test doubles, must add them.
 - Runtime dependencies moved to the 10.0.x (LTS) train: `Microsoft.Extensions.Http`,
   `Microsoft.Extensions.Options.ConfigurationExtensions`, and on `netstandard2.0` also

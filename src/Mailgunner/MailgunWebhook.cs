@@ -17,7 +17,8 @@ public sealed class MailgunWebhook
 
     /// <summary>
     /// Gets the signature fields. Never null: when the body had none, its members are, and
-    /// <see cref="MailgunWebhookSignature"/> then reports the webhook as not authentic.
+    /// <see cref="MailgunWebhookSignature"/> then reports the webhook as not authentic. The signature does not
+    /// cover the event: see the replay notes of <see cref="MailgunWebhookSignature"/>.
     /// </summary>
     public MailgunWebhookSignatureFields Signature { get; }
 

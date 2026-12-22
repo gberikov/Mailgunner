@@ -19,7 +19,7 @@ public class WebhookEndpointTests
     private static readonly string Signature =
         WebhookTestVectors.Sign(WebhookTestVectors.SigningKey, WebhookTestVectors.Timestamp, WebhookTestVectors.Token);
 
-    private readonly List<LogEvent> _received = new();
+    private readonly List<MailgunWebhook> _received = new();
 
     private static string Body(string signature, string? parent = null) =>
         "{\"signature\":{\"timestamp\":\"" + WebhookTestVectors.Timestamp + "\",\"token\":\"" + WebhookTestVectors.Token
@@ -27,18 +27,18 @@ public class WebhookEndpointTests
         + "},\"event-data\":" + Event + "}";
 
     private RouteEndpoint Map(
-        WebApplication app, TimeSpan? maxAge = null, Func<LogEvent, HttpContext, CancellationToken, Task>? handler = null)
+        WebApplication app, TimeSpan? maxAge = null, Func<MailgunWebhook, HttpContext, CancellationToken, Task>? handler = null)
     {
-        app.MapMailgunWebhook("/hooks/mailgun", WebhookTestVectors.SigningKey, handler ?? ((e, _, _) =>
+        app.MapMailgunWebhook("/hooks/mailgun", WebhookTestVectors.SigningKey, handler ?? ((hook, _, _) =>
         {
-            _received.Add(e);
+            _received.Add(hook);
             return Task.CompletedTask;
         }), maxAge);
         return (RouteEndpoint)((IEndpointRouteBuilder)app).DataSources.Single().Endpoints.Single();
     }
 
     private async Task<int> PostAsync(
-        string body, TimeSpan age, TimeSpan? maxAge = null, Func<LogEvent, HttpContext, CancellationToken, Task>? handler = null)
+        string body, TimeSpan age, TimeSpan? maxAge = null, Func<MailgunWebhook, HttpContext, CancellationToken, Task>? handler = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(new FixedClock(Signed + age));
@@ -56,7 +56,9 @@ public class WebhookEndpointTests
     {
         Assert.Equal(200, await PostAsync(Body(Signature), TimeSpan.FromSeconds(1)));
 
-        var e = Assert.Single(_received);
+        var hook = Assert.Single(_received);
+        Assert.Equal(WebhookTestVectors.Token, hook.Signature.Token); // for the handler's own replay check
+        var e = hook.Event;
         Assert.Equal(MailgunEventNames.Delivered, e.Event);
         Assert.Equal("a@example.com", e.Recipient);
     }
@@ -118,7 +120,7 @@ public class WebhookEndpointTests
     public async Task Invalid_settings_fail_when_mapping()
     {
         await using var app = WebApplication.CreateSlimBuilder().Build();
-        static Task Handler(LogEvent e, HttpContext c, CancellationToken t) => Task.CompletedTask;
+        static Task Handler(MailgunWebhook w, HttpContext c, CancellationToken t) => Task.CompletedTask;
 
         Assert.Throws<ArgumentException>(() => app.MapMailgunWebhook("/h", " ", Handler));
         Assert.Throws<ArgumentOutOfRangeException>(() => app.MapMailgunWebhook("/h", "key", Handler, TimeSpan.Zero));

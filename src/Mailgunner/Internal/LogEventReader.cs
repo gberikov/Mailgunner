@@ -18,8 +18,8 @@ internal static class LogEventReader
     /// <exception cref="InvalidOperationException">A text contains an escaped lone surrogate.</exception>
     public static LogEvent? Read(JsonElement data)
     {
-        var id = Text(data, "id");
-        var name = Text(data, "event");
+        var id = Get(data, "id") is { ValueKind: JsonValueKind.String } idText ? idText.GetString() : null;
+        var name = Get(data, "event") is { ValueKind: JsonValueKind.String } nameText ? nameText.GetString() : null;
         return string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) ? null : Project(data, id!, name!);
     }
 

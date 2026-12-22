@@ -31,7 +31,8 @@ accept a non-blank message-only acknowledgement, using the submitted URLs in the
 ### Registering at application start
 
 `EnsureAsync` registers what is missing and changes nothing when all is in place, so it can run at every
-start. Other URLs of the same event types are kept. It returns the event types it had to add:
+start. It adds the URL without sending the others back, so several applications or instances can register at
+the same time. It returns the event types it had to add:
 
 ```csharp
 IReadOnlyList<WebhookEventType> added = await client.Webhooks.EnsureAsync(
@@ -39,7 +40,8 @@ IReadOnlyList<WebhookEventType> added = await client.Webhooks.EnsureAsync(
     new[] { WebhookEventType.Delivered, WebhookEventType.PermanentFail, WebhookEventType.Complained }, ct);
 ```
 
-An event type that already has three other URLs, Mailgun's limit, throws `InvalidOperationException` before
+A URL with other credentials or another query is another URL: after a change remove the old one yourself, or
+Mailgun calls both. An event type that already has three other URLs, Mailgun's limit, throws `InvalidOperationException` before
 any change. Webhooks belong to a domain: with several domains, call it on each
 [named client](https://github.com/gberikov/Mailgunner/blob/master/docs/named-clients.md). It needs an API key
 that may manage webhooks; a Domain Sending Key is not enough.
@@ -59,10 +61,10 @@ using Mailgunner;
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-app.MapMailgunWebhook("/hooks/mailgun", builder.Configuration["Mailgun:WebhookSigningKey"]!, async (e, context, ct) =>
+app.MapMailgunWebhook("/hooks/mailgun", builder.Configuration["Mailgun:WebhookSigningKey"]!, async (hook, context, ct) =>
 {
-    // Services: context.RequestServices. Do not log e.Recipient: it is personal data.
-    app.Logger.LogInformation("Mailgun event {Event}", e.Event);
+    // Services: context.RequestServices. Do not log hook.Event.Recipient: it is personal data.
+    app.Logger.LogInformation("Mailgun event {Event}", hook.Event.Event);
     await Task.CompletedTask;
 });
 
@@ -72,11 +74,23 @@ app.Run();
 | Answer | When | What Mailgun does |
 |---|---|---|
 | `200` | Your handler finished. | Nothing more. |
-| `401` | The signature is wrong, missing, or older than `maxAge`. | Repeats, so events survive a wrong key in your settings. |
+| `401` | The signature is wrong, missing, or older than `maxAge`. | Repeats, except `delivered`. |
 | `406` | The body is not an event. | Does not repeat. |
-| `500` | Your handler threw an exception. | Repeats. |
+| `500` | Your handler threw an exception. | Repeats, except `delivered`. |
 
-- **Repeats** go on for about 8 hours, so the same event can arrive twice. Skip an `e.Id` you already have.
+- **Repeats** go on for about 8 hours, but Mailgun does not repeat
+  [delivery notifications](https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/webhook-retries).
+  A `delivered` event your application missed, or any event after those 8 hours, is only in
+  [the logs](https://github.com/gberikov/Mailgunner/blob/master/docs/logs.md); read the period of the outage
+  there and pass the events to the same code.
+- **The same event can arrive twice.** Mailgun's event ids are
+  [unique only within a day](https://documentation.mailgun.com/docs/mailgun/user-manual/events/event-structure):
+  recognize a repeat by `Event.Id` together with `Event.Timestamp`, not by the id alone.
+- **Replay.** The signature covers the timestamp and the token, not the event. Whoever captures one request can
+  send another event under its signature until `maxAge` passes, and a check of the event id does not stop that.
+  If it matters to you, store `hook.Signature.Token` together with your changes, and return at once for a token
+  you already have. Store it only after the work succeeded, or a repeat after a failure would be ignored. Keep
+  tokens for twice `maxAge`, in storage shared by all instances.
 - **`maxAge`** is 12 hours by default, longer than the repeats; the last parameter changes it.
 - **Applications that require sign-in by default** need `.AllowAnonymous()` on the result.
 - A missing signing key throws when the endpoint is mapped, that is, at start. A body over 1 MB is
@@ -135,6 +149,7 @@ The event is a `LogEvent`, the same type
 set depends on `Event`:
 
 ```csharp
+LogEvent e = hook.Event;
 if (e.Event == MailgunEventNames.Failed && e.Severity == "permanent")
 {
     // Both permanent, but only the first says that the mailbox does not exist.
@@ -151,5 +166,5 @@ e.UserVariables.TryGetValue("order-id", out string? orderId); // Options.CustomV
   pass it to `MailgunWebhook.TryParse` later; an event read this way has no signature, so verify before storing.
 - `TryParse` returns `false` for invalid JSON and for a body without an event name and id. An unexpected
   value in an optional field only leaves that member `null`.
-- Events missed by the endpoint can be read from
-  [the logs](https://github.com/gberikov/Mailgunner/blob/master/docs/logs.md) and handled by the same code.
+- In a webhook only the signature next to `event-data` counts. An event without `event-data` around it is read
+  as a stored one, and its `Signature` is empty.

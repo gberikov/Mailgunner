@@ -30,12 +30,20 @@ internal static class WebhookEventReader
 
     private static MailgunWebhook? Read(JsonElement root)
     {
-        if (LogEventReader.Read(LogEventReader.Get(root, "event-data") ?? root) is not { } logEvent)
+        // With "event-data" it is a webhook, whatever the value; without it, a bare event, which has no signature.
+        JsonElement? signature = null;
+        var data = root;
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("event-data", out var inner))
+        {
+            data = inner;
+            signature = LogEventReader.Get(root, "signature");
+        }
+
+        if (LogEventReader.Read(data) is not { } logEvent)
         {
             return null;
         }
 
-        var signature = LogEventReader.Get(root, "signature");
         return new MailgunWebhook(
             new MailgunWebhookSignatureFields
             {

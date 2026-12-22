@@ -35,13 +35,13 @@
 
 Mailgunner focuses on sending. The following matrix describes HTTP endpoint coverage, not just
 convenience methods such as automatic batching. Compared with the Mailgun Send OpenAPI on 2026-12-22
-(46 of its 267 operations are implemented):
+(47 of its 267 operations are implemented):
 
 | API area | Implemented | Remaining |
 |---|---|---|
 | Messages | Send (plain, template, personalized batch, MIME), read/resend a stored message, queue status, deleting scheduled mail | — |
 | Bounces, unsubscribes, complaints, allowlist | List/get/add/delete/clear | CSV import |
-| Domain webhooks | v3 list/get/create/update/delete | v4 operations |
+| Domain webhooks | v3 list/get/create/update/delete, v4 create (`EnsureAsync`) | v4 update and delete |
 | Account webhooks | — | All operations |
 | Logs | Query with filters and paging | Aggregates and metric events |
 | Metrics, Tags | — | Reporting, tag management |

@@ -19,19 +19,26 @@ public static partial class MailgunWebhookEndpointExtensions
 
     /// <summary>
     /// Maps a <c>POST</c> endpoint that reads a Mailgun event webhook, verifies its signature, and calls
-    /// <paramref name="handler"/> with the event.
+    /// <paramref name="handler"/> with it.
     /// </summary>
     /// <remarks>
     /// <para>
     /// The answer tells Mailgun what to do next: <c>200</c> after the handler has finished; <c>401</c> for a wrong
-    /// or old signature, which Mailgun repeats, so that events survive a wrong key in your settings; <c>406</c>
-    /// for a body that is not an event, which it does not repeat. An exception from the handler is not caught:
-    /// it ends in <c>500</c>, and Mailgun repeats the event.
+    /// or old signature; <c>406</c> for a body that is not an event. An exception from the handler is not caught and
+    /// ends in <c>500</c>. After <c>401</c> and <c>500</c> Mailgun repeats the webhook, except a delivery
+    /// notification: a missed <c>delivered</c> event is only in <see cref="IMailgunnerClient.Logs"/>.
     /// </para>
     /// <para>
-    /// The same event can therefore arrive more than once: skip a <see cref="LogEvent.Id"/> you already have. The
-    /// signature is the protection of this endpoint; if your application requires a signed-in user by default,
-    /// add <c>AllowAnonymous()</c> to the result.
+    /// The same event can therefore arrive more than once. Mailgun's event ids are unique only within a day, so
+    /// recognize a repeat by <see cref="LogEvent.Id"/> together with <see cref="LogEvent.Timestamp"/>.
+    /// </para>
+    /// <para>
+    /// The signature covers the timestamp and the token, not the event: whoever captures one request can send
+    /// another event under its signature until <paramref name="maxAge"/> passes. To prevent that, remember
+    /// <see cref="MailgunWebhookSignatureFields.Token"/> after handling and ignore a token you already have.
+    /// </para>
+    /// <para>
+    /// If your application requires a signed-in user by default, add <c>AllowAnonymous()</c> to the result.
     /// </para>
     /// </remarks>
     /// <param name="endpoints">The route builder.</param>
@@ -40,7 +47,7 @@ public static partial class MailgunWebhookEndpointExtensions
     /// The Mailgun HTTP webhook signing key, not a sending key. For events of subaccounts it can be the key of the
     /// primary account.
     /// </param>
-    /// <param name="handler">Handles one verified event.</param>
+    /// <param name="handler">Handles one webhook whose signature is verified.</param>
     /// <param name="maxAge">The largest accepted age of a signature; 12 hours when null.</param>
     /// <returns>A builder for further configuration of the endpoint.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="endpoints"/>, <paramref name="pattern"/> or <paramref name="handler"/> is null.</exception>
@@ -50,7 +57,7 @@ public static partial class MailgunWebhookEndpointExtensions
         this IEndpointRouteBuilder endpoints,
         string pattern,
         string signingKey,
-        Func<LogEvent, HttpContext, CancellationToken, Task> handler,
+        Func<MailgunWebhook, HttpContext, CancellationToken, Task> handler,
         TimeSpan? maxAge = null)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -72,7 +79,7 @@ public static partial class MailgunWebhookEndpointExtensions
     private static async Task ReceiveAsync(
         HttpContext context,
         string signingKey,
-        Func<LogEvent, HttpContext, CancellationToken, Task> handler,
+        Func<MailgunWebhook, HttpContext, CancellationToken, Task> handler,
         TimeSpan maxAge)
     {
         string body;
@@ -100,7 +107,7 @@ public static partial class MailgunWebhookEndpointExtensions
             return;
         }
 
-        await handler(webhook.Event, context, context.RequestAborted).ConfigureAwait(false);
+        await handler(webhook, context, context.RequestAborted).ConfigureAwait(false);
     }
 
     // Neither message has data from the request: it is unverified, and an address is personal data.
