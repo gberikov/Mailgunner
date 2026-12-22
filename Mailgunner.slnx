@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Mailgunner/Mailgunner.csproj" />
+    <Project Path="src/Mailgunner.AspNetCore/Mailgunner.AspNetCore.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mailgunner.Tests/Mailgunner.Tests.csproj" />

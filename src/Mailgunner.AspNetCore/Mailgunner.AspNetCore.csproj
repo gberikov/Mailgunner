@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <Description>ASP.NET Core endpoint for Mailgun event webhooks: reads the body, verifies the signature, and hands your code a typed event. Companion of the Mailgunner package.</Description>
+    <PackageTags>mailgun;sinch;email;webhook;aspnetcore</PackageTags>
+    <!-- After the first release add PackageValidationBaselineVersion, as in Mailgunner.csproj. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- See Mailgunner.csproj: pinned transitives must not become published dependencies. -->
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Mailgunner\Mailgunner.csproj" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

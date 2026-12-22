@@ -157,4 +157,17 @@ public class NetStandardBuildTests
         Assert.Equal("a", Assert.Single(names));
         Assert.Equal(3, stub.Requests);
     }
+
+    [Fact]
+    public void Webhook_parsing_works_on_net_framework()
+    {
+        // The timestamp takes the string parsing path, which differs between the frameworks.
+        Assert.True(MailgunWebhook.TryParse(
+            "{\"event-data\":{\"event\":\"failed\",\"id\":\"1\",\"timestamp\":1529006854.329574,\"user-variables\":{\"tx\":\"a\"}}}",
+            out var webhook));
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1529006854).AddTicks(3295740), webhook!.Event.Timestamp);
+        Assert.Equal("a", webhook.Event.UserVariables["tx"]);
+        Assert.False(MailgunWebhook.TryParse("{\"event\":\"failed\",\"id\":\"\\ud800\"}", out _));
+    }
 }

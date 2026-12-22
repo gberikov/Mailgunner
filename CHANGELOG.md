@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `client.Logs` reads Mailgun's event logs: what happened to a message after it was accepted. It filters by
   period, event, message id, recipient, tag, and other attributes, and follows pagination.
+- `MailgunWebhook.TryParse` reads an incoming event webhook: the signature fields for
+  `MailgunWebhookSignature` and the event as a `LogEvent`, the type `client.Logs` returns.
+- `Mailgunner.AspNetCore`, a new package: `MapMailgunWebhook` maps an endpoint that reads a webhook, verifies
+  its signature, and calls your handler with the event.
+- `client.Webhooks.EnsureAsync` registers a callback URL for the event types that do not have it yet.
+- `RemoveIfExistsAsync` on every suppression list: an address that is not there is not an error.
+- `MailgunEventNames` has the known values of `LogEvent.Event`.
+- Documentation: testing code that uses the library.
 - `client.Templates` manages the domain's stored templates and their versions.
 - `client.SendMimeAsync` sends a ready-made MIME message.
 - `client.Messages` reads and resends stored messages, reports the state of the sending queues, and deletes

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mailgunner\Mailgunner.csproj" />
+    <ProjectReference Include="..\..\src\Mailgunner.AspNetCore\Mailgunner.AspNetCore.csproj" />
     <ProjectReference Include="..\..\samples\Mailgunner.Sample\Mailgunner.Sample.csproj" />
   </ItemGroup>
 

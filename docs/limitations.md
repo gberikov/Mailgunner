@@ -52,14 +52,14 @@ convenience methods such as automatic batching. Compared with the Mailgun Send O
 Smaller gaps inside the implemented areas:
 
 - `MailgunBatchMessage` has no `Cc`, `Bcc` or AMP body.
-- `LogEvent` has the commonly used fields, not every field Mailgun records.
+- `LogEvent` has the commonly used fields, not every field Mailgun records; the rest is in `LogEvent.Json`.
 - Suppression lists cannot be filtered by address prefix (the `term` query parameter).
 - `Options.Tracking` is on/off only; for `htmlonly` use `Options.TrackingClicks`.
 
 See the [Mailgun API reference](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun).
 The separate Mailgun products Validate, Optimize, and Inspect are not covered at all.
-The legacy Events API is deprecated in favor of Logs. The library does not parse incoming webhook event payloads; `MailgunWebhookSignature` verifies supplied signature fields only.
-Consumers own payload parsing and token-reuse storage (shared and atomic across application instances).
+The legacy Events API is deprecated in favor of Logs. Incoming webhooks are parsed (`MailgunWebhook`) and verified (`MailgunWebhookSignature`) in two separate steps.
+Consumers own token-reuse storage (shared and atomic across application instances).
 Implemented response models are typed; arbitrary `object` values are confined to outgoing custom
 template/recipient data, not API responses.
 

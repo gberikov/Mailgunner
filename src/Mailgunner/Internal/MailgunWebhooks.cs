@@ -252,7 +252,8 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         return new WebhookRegistration(eventType, urls!);
     }
 
-    private static bool IsHttpUrl(string url) =>
+    /// <summary>Whether the value is an absolute <c>http</c> or <c>https</c> URL.</summary>
+    internal static bool IsHttpUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 

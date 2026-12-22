@@ -1,7 +1,8 @@
 namespace Mailgunner;
 
 /// <summary>
-/// One event from Mailgun's logs. Which members are set depends on <see cref="Event"/>: for example only
+/// One Mailgun event, read from the logs (<see cref="IMailgunLogs"/>) or received by a webhook
+/// (<see cref="MailgunWebhook"/>). Which members are set depends on <see cref="Event"/>: for example only
 /// opens and clicks have a <see cref="Client"/>.
 /// </summary>
 public sealed class LogEvent
@@ -9,7 +10,7 @@ public sealed class LogEvent
     /// <summary>Gets the event id.</summary>
     public string Id { get; init; } = string.Empty;
 
-    /// <summary>Gets the event name, such as <c>delivered</c> or <c>failed</c>.</summary>
+    /// <summary>Gets the event name; <see cref="MailgunEventNames"/> has the known ones.</summary>
     public string Event { get; init; } = string.Empty;
 
     /// <summary>Gets when the event happened, or <see langword="null"/> when absent or unparseable.</summary>
@@ -39,8 +40,11 @@ public sealed class LogEvent
     /// <summary>Gets the tags of the message.</summary>
     public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
 
-    /// <summary>Gets the message's custom variables as the JSON text Mailgun recorded.</summary>
-    public string? UserVariables { get; init; }
+    /// <summary>
+    /// Gets the custom variables the message was sent with (<see cref="MailgunSendOptions.CustomVariables"/>).
+    /// A value that is not a JSON string is given as its JSON text.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> UserVariables { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Gets the name of the stored template, if one was used.</summary>
     public string? TemplateName { get; init; }
@@ -77,6 +81,12 @@ public sealed class LogEvent
 
     /// <summary>Gets the program that opened the message or followed the link.</summary>
     public LogClient? Client { get; init; }
+
+    /// <summary>
+    /// Gets the event as the JSON text Mailgun sent, for the fields this type does not have. It can be stored
+    /// and given to <see cref="MailgunWebhook.TryParse"/> later.
+    /// </summary>
+    public string Json { get; init; } = string.Empty;
 }
 
 /// <summary>The outcome of one delivery attempt.</summary>
