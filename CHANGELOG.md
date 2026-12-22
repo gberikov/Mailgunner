@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `client.Logs` reads Mailgun's event logs: what happened to a message after it was accepted. It filters by
+  period, event, message id, recipient, tag, and other attributes, and follows pagination.
+- `client.Templates` manages the domain's stored templates and their versions.
+- `client.SendMimeAsync` sends a ready-made MIME message.
+- `client.Messages` reads and resends stored messages, reports the state of the sending queues, and deletes
+  the domain's scheduled mail.
+- `client.Suppressions.Allowlist` manages the addresses and domains that never land on the bounce list.
 - `EmailAddress.TryParse` reads `local@domain` and `Name <local@domain>` without throwing.
 - `AddMailgunner(IConfiguration)` binds the unnamed client from a configuration section, as the named
   overload already did.
@@ -20,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `IMailgunnerClient` and `IMailgunSuppressions` have new members. Code that only calls them is not affected;
+  your own implementations, such as hand-written test doubles, must add them.
 - Runtime dependencies moved to the 10.0.x (LTS) train: `Microsoft.Extensions.Http`,
   `Microsoft.Extensions.Options.ConfigurationExtensions`, and on `netstandard2.0` also
   `System.Text.Json` and `Microsoft.Bcl.TimeProvider`.

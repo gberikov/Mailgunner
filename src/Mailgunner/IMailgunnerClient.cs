@@ -2,7 +2,8 @@ namespace Mailgunner;
 
 /// <summary>
 /// The Mailgunner client resolved from the dependency-injection container. It is the entry point
-/// for sending single and batch messages and for working with the domain's suppression lists.
+/// for sending single, MIME, and batch messages, and for working with the domain's suppression lists,
+/// webhooks, stored messages, event logs, and templates.
 /// Webhook signature verification is a standalone, network-free primitive
 /// (<see cref="MailgunWebhookSignature"/>), not a member of this client.
 /// </summary>
@@ -13,7 +14,8 @@ namespace Mailgunner;
 /// <see cref="HttpRequestException"/> (connection refused/reset, DNS failure), a
 /// <see cref="TimeoutException"/> (a single attempt exceeded <see cref="RetryPolicyOptions.AttemptTimeout"/>),
 /// or a <see cref="TaskCanceledException"/> (the overall worst-case <c>HttpClient.Timeout</c> elapsed).
-/// The same applies to every operation under <see cref="Suppressions"/> and <see cref="Webhooks"/>.
+/// The same applies to every operation under <see cref="Suppressions"/>, <see cref="Webhooks"/>,
+/// <see cref="Messages"/>, <see cref="Logs"/>, and <see cref="Templates"/>.
 /// </remarks>
 public interface IMailgunnerClient
 {
@@ -31,6 +33,22 @@ public interface IMailgunnerClient
     /// the sending methods below and of signature verification.
     /// </summary>
     IMailgunWebhooks Webhooks { get; }
+
+    /// <summary>
+    /// Gets access to messages Mailgun already holds: reading and resending stored messages, and checking
+    /// or clearing the domain's sending queues.
+    /// </summary>
+    IMailgunMessages Messages { get; }
+
+    /// <summary>
+    /// Gets access to Mailgun's event logs, which tell what happened to each message after it was accepted.
+    /// </summary>
+    IMailgunLogs Logs { get; }
+
+    /// <summary>
+    /// Gets access to the domain's stored templates and their versions.
+    /// </summary>
+    IMailgunTemplates Templates { get; }
 
     /// <summary>
     /// Sends a single email.
@@ -54,6 +72,23 @@ public interface IMailgunnerClient
     /// <exception cref="TimeoutException">No response was obtained within <see cref="RetryPolicyOptions.AttemptTimeout"/> (see the type remarks).</exception>
     Task<SendResult> SendAsync(
         MailgunMessage message,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sends a MIME message built elsewhere, for example by a MIME library, exactly as it is.
+    /// </summary>
+    /// <param name="message">The MIME message, its recipients, and its send options.</param>
+    /// <param name="cancellationToken">A token that cancels the send.</param>
+    /// <returns>Mailgun's message id and status message.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">There is no recipient, or a send option is invalid. Thrown before any request is issued.</exception>
+    /// <exception cref="MailgunnerException">
+    /// The service returned a non-success response, or a success response whose body could not be parsed.
+    /// </exception>
+    /// <exception cref="HttpRequestException">No response was obtained because of a transport fault (see the type remarks).</exception>
+    /// <exception cref="TimeoutException">No response was obtained within <see cref="RetryPolicyOptions.AttemptTimeout"/> (see the type remarks).</exception>
+    Task<SendResult> SendMimeAsync(
+        MailgunMimeMessage message,
         CancellationToken cancellationToken = default);
 
     /// <summary>

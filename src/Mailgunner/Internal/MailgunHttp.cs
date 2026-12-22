@@ -1,7 +1,7 @@
 namespace Mailgunner.Internal;
 
 /// <summary>
-/// The single request/response primitive shared by sending, suppressions, and webhooks, so every
+/// The single request/response primitive shared by every operation, so every
 /// capability honors one error contract: any non-success response surfaces as
 /// <see cref="MailgunnerException"/> carrying the status code and raw body.
 /// </summary>
@@ -71,4 +71,70 @@ internal static class MailgunHttp
     /// <param name="value">The field value.</param>
     public static void AddField(MultipartFormDataContent content, string name, string value) =>
         content.Add(new StringContent(value), name);
+
+    /// <summary>
+    /// POSTs <paramref name="content"/> to an endpoint that queues an email, under <see cref="SendRetryMode"/>,
+    /// and parses the response into a <see cref="SendResult"/>. Throws <see cref="MailgunnerException"/> on a
+    /// non-success response or an unparseable success body, so every kind of send honors one contract.
+    /// </summary>
+    /// <param name="httpClient">The configured typed client.</param>
+    /// <param name="uri">The endpoint.</param>
+    /// <param name="content">The multipart body.</param>
+    /// <param name="cancellationToken">A token that cancels the request.</param>
+    /// <returns>Mailgun's message id and status message.</returns>
+    public static async Task<SendResult> SendMessageAsync(
+        HttpClient httpClient, Uri uri, HttpContent content, CancellationToken cancellationToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = content };
+        MailgunRequestMarkers.MarkAsSend(request);
+
+        var (status, body) = await SendAsync(httpClient, request, cancellationToken).ConfigureAwait(false);
+        return TryParseResult(body, out var result) ? result : throw new MailgunnerException(status, body);
+    }
+
+    /// <summary>Checks a value that becomes a path segment and percent-encodes it.</summary>
+    /// <param name="value">The raw value.</param>
+    /// <param name="paramName">The parameter name reported in the exception.</param>
+    /// <returns>The encoded segment.</returns>
+    /// <exception cref="ArgumentException">The value is blank, or is a dot segment, which would address another resource.</exception>
+    public static string PathSegment(string value, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value is "." or "..")
+        {
+            throw new ArgumentException("A non-blank value other than \".\" and \"..\" is required.", paramName);
+        }
+
+        return Uri.EscapeDataString(value);
+    }
+
+    private static bool TryParseResult(string body, out SendResult result)
+    {
+        result = null!;
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
+                || !root.TryGetProperty("id", out var id)
+                || !root.TryGetProperty("message", out var messageElement)
+                || id.ValueKind != System.Text.Json.JsonValueKind.String
+                || messageElement.ValueKind != System.Text.Json.JsonValueKind.String)
+            {
+                return false;
+            }
+
+            result = new SendResult(id.GetString()!, messageElement.GetString()!);
+            return true;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
 }

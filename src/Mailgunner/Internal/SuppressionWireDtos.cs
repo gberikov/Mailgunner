@@ -73,6 +73,26 @@ internal sealed class ComplaintDto
     public string? CreatedAt { get; set; }
 }
 
+/// <summary>The wire shape of an allowlist entry.</summary>
+internal sealed class AllowlistEntryDto
+{
+    /// <summary>Gets or sets the allowlisted address or domain.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("value")]
+    public string? Value { get; set; }
+
+    /// <summary>Gets or sets the entry type.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("type")]
+    public string? Type { get; set; }
+
+    /// <summary>Gets or sets the recorded reason.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+
+    /// <summary>Gets or sets the recorded timestamp (camel case here, unlike the other lists).</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
+    public string? CreatedAt { get; set; }
+}
+
 /// <summary>The JSON request body for adding a bounce. Null fields are omitted by the serializer.</summary>
 internal sealed class AddBounceDto
 {

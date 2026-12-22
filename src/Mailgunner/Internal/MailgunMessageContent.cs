@@ -193,7 +193,7 @@ internal static class MailgunMessageContent
             throw new ArgumentException("A sender (From) is required.", nameof(message));
         }
 
-        if (!HasAnyRecipient(message))
+        if (!HasAnyRecipient(EnumerateAll(message)))
         {
             throw new ArgumentException(
                 "At least one recipient across To, Cc, or Bcc is required.", nameof(message));
@@ -204,9 +204,12 @@ internal static class MailgunMessageContent
             message.GenerateTextFromTemplate, message.TemplateVariables.Count, nameof(message), message.AmpHtml);
     }
 
-    private static bool HasAnyRecipient(MailgunMessage message)
+    /// <summary>Returns whether at least one recipient has a non-blank address.</summary>
+    /// <param name="recipients">The recipients to inspect.</param>
+    /// <returns><see langword="true"/> when there is someone to send to.</returns>
+    public static bool HasAnyRecipient(IEnumerable<EmailAddress> recipients)
     {
-        foreach (var recipient in EnumerateAll(message))
+        foreach (var recipient in recipients)
         {
             if (!string.IsNullOrWhiteSpace(recipient.Address))
             {
@@ -235,7 +238,11 @@ internal static class MailgunMessageContent
         }
     }
 
-    private static void AddRecipient(
+    /// <summary>Appends one recipient part; a blank address is skipped.</summary>
+    /// <param name="content">The multipart body being built.</param>
+    /// <param name="field">The recipient field name.</param>
+    /// <param name="recipient">The recipient.</param>
+    public static void AddRecipient(
         MultipartFormDataContent content, string field, EmailAddress recipient)
     {
         if (string.IsNullOrWhiteSpace(recipient.Address))

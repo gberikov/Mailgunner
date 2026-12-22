@@ -285,7 +285,9 @@ internal static class MailgunOptionsContent
     /// colon, no named zone), for example <c>Thu, 25 Jun 2026 14:00:00 +0000</c>. Uses the invariant
     /// culture so day/month abbreviations are English regardless of the host locale.
     /// </summary>
-    private static string FormatRfc2822(DateTimeOffset value)
+    /// <param name="value">The instant to format.</param>
+    /// <returns>The RFC 2822 text.</returns>
+    public static string FormatRfc2822(DateTimeOffset value)
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var body = value.ToString("ddd, dd MMM yyyy HH:mm:ss ", inv);
@@ -296,7 +298,11 @@ internal static class MailgunOptionsContent
         return body + sign + hours + minutes;
     }
 
-    private static void AddFile(MultipartFormDataContent content, string field, MailgunFile file)
+    /// <summary>Appends <paramref name="file"/> as a file part.</summary>
+    /// <param name="content">The multipart body being built.</param>
+    /// <param name="field">The field name.</param>
+    /// <param name="file">The file to send.</param>
+    public static void AddFile(MultipartFormDataContent content, string field, MailgunFile file)
     {
         HttpContent fileContent = file.OpenContent is { } open
             ? new StreamFactoryContent(open, file.Length)
