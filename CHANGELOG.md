@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - `client.Logs` reads Mailgun's event logs: what happened to a message after it was accepted. It filters by
@@ -35,8 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `IMailgunnerClient`, `IMailgunSuppressions` and `IMailgunWebhooks` have new members. Code that only calls them is not affected;
-  your own implementations, such as hand-written test doubles, must add them.
+- `IMailgunnerClient`, `IMailgunSuppressions` and `IMailgunWebhooks` have new members. Code that
+  only calls them is not affected; your own implementations, such as hand-written test doubles, must add them.
 - Runtime dependencies moved to the 10.0.x (LTS) train: `Microsoft.Extensions.Http`,
   `Microsoft.Extensions.Options.ConfigurationExtensions`, and on `netstandard2.0` also
   `System.Text.Json` and `Microsoft.Bcl.TimeProvider`.
@@ -413,7 +415,8 @@ because the 0.1.0 entries above describe their changes relative to it.
   (not failed) when they are absent — and its credential-presence resolver is covered by an offline
   unit test, so the default build/test stay green with no credentials.
 
-[Unreleased]: https://github.com/gberikov/Mailgunner/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/gberikov/Mailgunner/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gberikov/Mailgunner/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gberikov/Mailgunner/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/gberikov/Mailgunner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gberikov/Mailgunner/releases/tag/v0.1.0
