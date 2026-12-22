@@ -172,6 +172,9 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
     /// </summary>
     public Func<int, string?>? RetryAfterSelector { get; set; }
 
+    /// <summary>An optional per-request-index <c>X-RateLimit-Reset</c> header value.</summary>
+    public Func<int, string?>? RateLimitResetSelector { get; set; }
+
     /// <summary>
     /// An optional per-request-index switch that, when it returns <see langword="true"/>, makes the
     /// fake throw a transient transport exception (no HTTP response) instead of returning one. Lets a
@@ -264,6 +267,12 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         if (retryAfter is not null)
         {
             response.Headers.TryAddWithoutValidation("Retry-After", retryAfter);
+        }
+
+        var rateLimitReset = RateLimitResetSelector?.Invoke(index);
+        if (rateLimitReset is not null)
+        {
+            response.Headers.TryAddWithoutValidation("X-RateLimit-Reset", rateLimitReset);
         }
 
         return response;

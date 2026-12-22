@@ -57,6 +57,7 @@ internal sealed class MailgunnerClient : IMailgunnerClient
         MailgunBatchContent.Validate(message);
 
         var results = new List<SendResult>();
+        string? templateVariables = null;
 
         var chunkIndex = 0;
         foreach (var chunk in MailgunBatchContent.Chunk(message.Recipients, MailgunBatchContent.MaxRecipientsPerRequest))
@@ -65,7 +66,8 @@ internal sealed class MailgunnerClient : IMailgunnerClient
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var content = MailgunBatchContent.BuildChunk(message, chunk);
+                templateVariables ??= MailgunMessageContent.SerializeTemplateVariables(message.TemplateVariables);
+                using var content = MailgunBatchContent.BuildChunk(message, chunk, templateVariables);
                 cancellationToken.ThrowIfCancellationRequested();
                 requestStarted = true;
                 results.Add(await SendContentAsync(content, cancellationToken).ConfigureAwait(false));

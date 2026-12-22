@@ -27,7 +27,7 @@ public sealed class MailgunnerOptions
 
     /// <summary>
     /// Gets or sets the automatic retry and backoff tuning applied to every outbound request. Never
-    /// <see langword="null"/>; the defaults provide constitution-compliant resilience (transient
+    /// <see langword="null"/>; the defaults provide production-ready resilience (transient
     /// failures retried with exponential backoff plus jitter, <c>Retry-After</c> honored) with no
     /// extra configuration.
     /// </summary>

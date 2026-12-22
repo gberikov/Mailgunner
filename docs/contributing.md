@@ -1,8 +1,7 @@
 # Building from source
 [← All Mailgunner docs](https://github.com/gberikov/Mailgunner/blob/master/README.md#documentation)
 
-Requires a [.NET SDK](https://dotnet.microsoft.com/download) matching `global.json`
-(a `slnx`-capable SDK; .NET 10 recommended).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (see `global.json`).
 
 ```bash
 dotnet restore
@@ -12,17 +11,23 @@ dotnet test --solution Mailgunner.slnx -c Release
 
 Tests run fully offline — no network access or Mailgun credentials are required.
 
-Live integration tests (`tests/Mailgunner.IntegrationTests`) run only when the `Mailgun__*`
-variables from the [sample section](https://github.com/gberikov/Mailgunner/blob/master/docs/getting-started.md#run-the-sample) are set; without them every test reports
-`Skipped` and the suite stays green. They are not part of `Mailgunner.slnx`'s CI/release runs —
-CI and the release workflow invoke `dotnet test` scoped to the offline projects only — so opting
-in is a manual, local `dotnet test --project tests/Mailgunner.IntegrationTests` with the environment
-variables exported. Sends use `MailgunSendOptions.TestMode`, so nothing is actually delivered,
-and every test removes whatever suppression entry or webhook it created, even when it fails
-partway; the webhook test restores (rather than deletes) any registration that already existed
-for the event type it exercises, since a webhook is a single whole-domain registration per event
-type with no way to namespace it — run these against a sandbox/test domain, not one serving real
-traffic on that event type.
+Live integration tests (`tests/Mailgunner.IntegrationTests`) run only when `Mailgun__RunLiveTests=true`
+is set together with the `Mailgun__*` variables from the
+[sample section](https://github.com/gberikov/Mailgunner/blob/master/docs/getting-started.md#run-the-sample);
+otherwise every test reports `Skipped` and the suite stays green. The separate switch is there because
+the sample uses the same variables: having them exported does not change your account during a normal
+test run. CI and the release workflow run the offline projects only.
+
+```bash
+export Mailgun__RunLiveTests=true
+dotnet test --project tests/Mailgunner.IntegrationTests
+```
+
+The suppression and webhook tests need an API key with management permissions, not a Domain Sending Key.
+Run them against a sandbox domain. Sends use `MailgunSendOptions.TestMode`, so nothing is delivered.
+Each test removes the suppression entry or webhook it created, also when it fails partway; if the removal
+itself fails, the test output says so. The webhook test is skipped when the domain already has a webhook
+for the event type it uses, so it never touches yours.
 
 
 ## Project layout

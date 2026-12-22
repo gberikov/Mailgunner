@@ -42,6 +42,15 @@ await client.Suppressions.Complaints.ClearAsync(ct);                            
   list.
 - Any non-success response — including a not-found `GetAsync`/`RemoveAsync` — surfaces a
   `MailgunnerException` carrying the HTTP status code and raw response body.
-- Malformed success responses also throw `MailgunnerException`: a missing `items` array or an entry
-  without an address is a protocol error, not an empty list. A valid `items: []` is an empty page.
+- Malformed success responses also throw `MailgunnerException`: a missing `items` array, an entry
+  without an address, or a page whose next pointer leads back to itself is a protocol error, not an
+  empty list. A valid `items: []` is an empty page.
+- **Addresses in HTTP logs.** `GetAsync` and `RemoveAsync` put the address in the request path, and .NET's
+  standard `HttpClient` logging writes that path at `Information` level. If your logs must not contain
+  email addresses, raise the `System.Net.Http.HttpClient` category to `Warning`, or remove those loggers
+  for this client:
+
+```csharp
+services.AddMailgunner(configuration.GetSection("Mailgun")).RemoveAllLoggers();
+```
 

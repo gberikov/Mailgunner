@@ -62,7 +62,7 @@ try
         Console.WriteLine($"  sent: id={sent.Id} status={sent.Message}");
     }
 
-    Console.WriteLine("Done. Each recipient received their own name, ticket, and link.");
+    Console.WriteLine("Done. Mailgun accepted the batch; each message carries its own name, ticket, and link.");
     return 0;
 }
 catch (MailgunnerException ex)

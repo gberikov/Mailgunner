@@ -230,4 +230,32 @@ public class ListUnsubscribeTests
             Assert.Equal("List-Unsubscribe=One-Click", request.Value("h:List-Unsubscribe-Post"));
         }
     }
+
+    [Theory]
+    [InlineData("https://example.com/u?e=x>, <https://evil.example/")]
+    [InlineData("https://example.com/<u")]
+    [InlineData("https://example.com/a b")]
+    public async Task Url_that_could_add_a_second_target_throws_before_any_request(string url)
+    {
+        var (client, stub) = BuildClient();
+        var message = NewMessage();
+        message.Options.ListUnsubscribe = new ListUnsubscribeOptions { Url = url };
+
+        await Assert.ThrowsAsync<System.ArgumentException>(() => client.SendAsync(message));
+
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task Recipient_placeholder_in_the_url_is_sent_verbatim()
+    {
+        const string url = "https://example.com/u?t=%recipient.token%";
+        var (client, stub) = BuildClient();
+        var message = NewMessage();
+        message.Options.ListUnsubscribe = new ListUnsubscribeOptions { Url = url };
+
+        await client.SendAsync(message);
+
+        Assert.Equal($"<{url}>", Assert.Single(stub.Requests[0].Fields("h:List-Unsubscribe")).Value);
+    }
 }

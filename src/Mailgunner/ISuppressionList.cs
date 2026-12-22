@@ -41,7 +41,7 @@ public interface ISuppressionList<TEntry>
     /// <param name="cursor">The opaque next-page pointer from a prior page.</param>
     /// <param name="cancellationToken">A token that cancels the request.</param>
     /// <returns>The next page of entries plus an opaque next-page pointer.</returns>
-    /// <exception cref="ArgumentException"><paramref name="cursor"/> is null or blank.</exception>
+    /// <exception cref="ArgumentException"><paramref name="cursor"/> is null or blank, or does not point to this list on the configured Mailgun host.</exception>
     /// <exception cref="MailgunnerException">The service returned a non-success response.</exception>
     Task<SuppressionPage<TEntry>> ListPageAsync(
         string cursor,

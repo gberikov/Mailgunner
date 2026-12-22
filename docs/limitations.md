@@ -4,7 +4,9 @@
 - **No trimming/AOT guarantee.** Template and recipient variables (`t:variables`, `recipient-variables`) are
   serialized with reflection-based `System.Text.Json`; in a Native AOT app that path throws at runtime. The
   suppression and webhook DTOs use source generation and are unaffected.
-- **Duplicate delivery vs. retries.** A send is retried only on HTTP 429 by default (`SendRetryMode.Safe`); with
+- **.NET 8 and 9** are out of support and have no dedicated build. NuGet gives such apps the
+  `netstandard2.0` one, together with the 10.0.x `Microsoft.Extensions.*` packages.
+- **Duplicate delivery vs. retries.** A send is retried only on HTTP 429/420 by default (`SendRetryMode.Safe`); with
   `SendRetryMode.Full` a lost response can lead to the same message being delivered twice.
 - **Timeouts.** Each attempt is bounded by `Retry.AttemptTimeout` up to the response headers; the typed
   `HttpClient.Timeout` bounds the whole call, body reads included, at
@@ -15,10 +17,10 @@
   `AttemptTimeout`), or `TaskCanceledException` (the overall `HttpClient.Timeout` elapsed).
 - **Batch failures.** `SendBatchAsync` is fail-fast. `BatchSendProgress.FromException(ex)` exposes an
   immutable snapshot for HTTP errors, transport failures, cancellation, and serialization failures
-  during chunk processing. It preserves the original exception type. Initial validation errors have
-  no progress because no chunks were processed. The legacy `MailgunnerException.AcceptedResults` /
+  during chunk processing. It preserves the original exception type. Initial validation errors,
+  invalid send options included, have no progress because no chunks were processed. The legacy `MailgunnerException.AcceptedResults` /
   `FailedChunkIndex` properties remain available.
-- **Attachment cancellation.** On .NET 8/10, source copying receives the request's cancellation token,
+- **Attachment cancellation.** On .NET 10, source copying receives the request's cancellation token,
   including the attempt timeout. The netstandard2.0 serialization API cannot pass that token to the
   source read; a stalled source on that target must enforce its own read timeout. Stream factories
   are synchronous and must return promptly on every target.
@@ -32,7 +34,8 @@
 ## API coverage
 
 Mailgunner focuses on sending. The following matrix describes HTTP endpoint coverage, not just
-convenience methods such as automatic batching. Compared with the Mailgun Send OpenAPI on 2026-09-06:
+convenience methods such as automatic batching. Compared with the Mailgun Send OpenAPI on 2026-12-22
+(21 of its 267 operations are implemented):
 
 | API area | Implemented | Remaining |
 |---|---|---|
@@ -43,6 +46,12 @@ convenience methods such as automatic batching. Compared with the Mailgun Send O
 | Logs, Metrics, Tags | — | Queries, reporting, tag management |
 | Templates | Referencing a stored template when sending | Account/domain template and version management |
 | Domains, routing, mailing lists, allowlist, IPs, account administration | — | These API areas |
+
+Smaller gaps inside the implemented areas:
+
+- `MailgunBatchMessage` has no `Cc`, `Bcc` or AMP body.
+- Suppression lists cannot be filtered by address prefix (the `term` query parameter).
+- `Options.Tracking` is on/off only; for `htmlonly` use `Options.TrackingClicks`.
 
 See the [Mailgun API reference](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun).
 The legacy Events API is deprecated in favor of Logs. The library currently parses neither Logs nor

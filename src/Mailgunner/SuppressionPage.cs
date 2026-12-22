@@ -14,8 +14,10 @@ public sealed class SuppressionPage<TEntry>
     /// </summary>
     /// <param name="items">The entries on this page, in service order; may be empty.</param>
     /// <param name="nextCursor">The opaque next-page pointer, or <see langword="null"/> at the end of the list.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
     public SuppressionPage(IReadOnlyList<TEntry> items, string? nextCursor)
     {
+        Internal.Guard.NotNull(items, nameof(items));
         Items = items;
         NextCursor = nextCursor;
         HasMore = items.Count > 0 && !string.IsNullOrEmpty(nextCursor);

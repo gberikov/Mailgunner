@@ -100,4 +100,40 @@ public class NetStandardBuildTests
 
         Assert.Equal(1, stub.Requests);
     }
+
+    [Fact]
+    public async Task Failed_batch_keeps_its_exception_type_and_progress_on_net_framework()
+    {
+        // .NET Framework's Exception.Data throws ArgumentException on a non-serializable value, which
+        // would replace the real failure and lose the list of already accepted chunks.
+        var stub = new NetFxStubHandler(
+            (HttpStatusCode.OK, "{\"id\":\"<1@mg>\",\"message\":\"Queued.\"}"),
+            (HttpStatusCode.BadRequest, "{\"message\":\"bad\"}"));
+        var batch = new MailgunBatchMessage { From = "noreply@mg.example.com", Text = "Hi" };
+        for (var i = 0; i < 1001; i++)
+        {
+            batch.Recipients.Add(new BatchRecipient($"u{i}@example.com"));
+        }
+
+        var ex = await Assert.ThrowsAsync<MailgunnerException>(
+            () => BuildClient(stub).SendBatchAsync(batch, TestContext.Current.CancellationToken));
+
+        Assert.Equal(400, ex.StatusCode);
+        var progress = BatchSendProgress.FromException(ex);
+        Assert.NotNull(progress);
+        Assert.Equal(1, progress!.FailedChunkIndex);
+        Assert.Equal("<1@mg>", Assert.Single(progress.AcceptedResults).Id);
+    }
+
+    [Fact]
+    public async Task Canceled_batch_surfaces_the_cancellation_on_net_framework()
+    {
+        var batch = new MailgunBatchMessage { From = "noreply@mg.example.com", Text = "Hi" };
+        batch.Recipients.Add(new BatchRecipient("a@example.com"));
+
+        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => BuildClient(new NetFxStubHandler()).SendBatchAsync(batch, new CancellationToken(canceled: true)));
+
+        Assert.NotNull(BatchSendProgress.FromException(ex));
+    }
 }

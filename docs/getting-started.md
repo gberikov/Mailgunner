@@ -64,9 +64,31 @@ services.AddMailgunner(options =>
     options.Region = MailgunRegion.Us;
 });
 
+// …or bind a whole section (Domain, SendingKey, Region, Retry):
+services.AddMailgunner(configuration.GetSection("Mailgun"));
+
 // Later, anywhere DI is available:
 var client = serviceProvider.GetRequiredService<IMailgunnerClient>();
 ```
+
+The section for the last form, in `appsettings.json`. Only the first two values are required besides the key:
+
+```json
+{
+  "Mailgun": {
+    "Domain": "mg.example.com",
+    "Region": "Eu",
+    "Retry": {
+      "MaxRetryAttempts": 3,
+      "SendRetryMode": "Safe",
+      "AttemptTimeout": "00:01:40"
+    }
+  }
+}
+```
+
+Keep `SendingKey` out of this file: supply it through the `Mailgun__SendingKey` environment variable, user
+secrets, or your secret store. They all land in the same section.
 
 For **sending**, prefer a **Domain Sending Key**, supplied from configuration or environment.
 It grants only `POST /messages` and `/messages.mime` for its domain. It does **not** authorize
@@ -95,6 +117,18 @@ by that client for all its HTTP operations. Keep management credentials out of s
 
 Invalid configuration (a missing/blank domain or sending key, or an unspecified/unrecognized
 region) is rejected when the host starts, with a clear error that names the offending setting.
+
+## Client lifetime
+
+`IMailgunnerClient` is registered as **transient**, a typed client over `IHttpClientFactory`. Inject it
+into transient or scoped services. A singleton (for example a `BackgroundService`) that stores it in a
+field keeps one HTTP handler forever:
+
+- on .NET 10 that is safe: the default handler recycles its connections every two minutes, so DNS
+  changes are picked up;
+- on .NET Framework, or if you replace the primary handler, it is not. Resolve the client per operation
+  instead, from `IServiceScopeFactory`, or register a named client and call
+  `IMailgunnerClientFactory.Get(name)` each time; the factory itself is a singleton and safe to store.
 
 ## Regions
 

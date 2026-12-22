@@ -16,10 +16,10 @@ updates:
       interval: "weekly"
     ignore:
       # The library's own runtime dependencies declare the LOWEST version it needs, because a
-      # library's floor is imposed on every consumer: System.Text.Json 8.0.x is in-box on net8.0
+      # library's floor is imposed on every consumer: System.Text.Json 10.0.x is in-box on net10.0
       # (so package pruning drops it from the published dependency group entirely) and raising
-      # Microsoft.Extensions.Http to 10.x would drag the whole Microsoft.Extensions.* 10 stack
-      # into apps running on .NET 8. Patch and minor updates within 8.0.x — including security
+      # Microsoft.Extensions.Http to 11.x would drag the whole Microsoft.Extensions.* 11 stack
+      # into apps running on .NET 10 LTS. Patch and minor updates within 10.0.x — including security
       # advisories — still come through; only the major jump is ignored.
       - dependency-name: "System.Text.Json"
         update-types: ["version-update:semver-major"]

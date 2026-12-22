@@ -22,7 +22,7 @@ internal sealed class StreamFactoryContent : HttpContent
     protected override Task SerializeToStreamAsync(
         Stream stream, System.Net.TransportContext? context) => CopyContentAsync(stream, CancellationToken.None);
 
-#if NET8_0_OR_GREATER
+#if NET
     /// <inheritdoc/>
     protected override Task SerializeToStreamAsync(
         Stream stream, System.Net.TransportContext? context, CancellationToken cancellationToken) =>

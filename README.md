@@ -3,14 +3,14 @@
 Lightweight, modern, unofficial .NET client for the [Mailgun](https://www.mailgun.com/)
 (Sinch) REST API, focused on bulk personalized email delivery.
 
-> **Latest release:** `0.1.1`. Sending (single, templated, personalized batches), suppression
-> lists, domain webhook management, webhook signature verification, named clients, one-click
-> List-Unsubscribe, stream attachments and a safe-by-default send retry mode. See the
+> Sending (single, templated, personalized batches), suppression lists, domain webhook management,
+> webhook signature verification, named clients, one-click List-Unsubscribe, stream attachments and a
+> safe-by-default send retry mode. Per-version changes are in the
 > [changelog](https://github.com/gberikov/Mailgunner/blob/master/CHANGELOG.md).
 
 ## Highlights
 
-- **Modern & slim** — multi-targets `net10.0`, `net8.0` and `netstandard2.0`; minimal dependency
+- **Modern & slim** — targets `net10.0` and `netstandard2.0`; minimal dependency
   footprint (`System.Text.Json`, `Polly.Core`, `Microsoft.Extensions.Http`).
 - **Resilient HTTP** — built around typed `HttpClient` via `IHttpClientFactory` with Polly
   transient-fault handling (automatic retry with backoff, on by default).
@@ -60,8 +60,8 @@ NuGet package page.
 
 | Guide | What it covers |
 |---|---|
-| [Getting started](https://github.com/gberikov/Mailgunner/blob/master/docs/getting-started.md) | Installation, registration and DI, which credential each operation needs, regions, running the sample. |
-| [Sending messages](https://github.com/gberikov/Mailgunner/blob/master/docs/sending.md) | Personalized batches from a stored template, attachments and per-send options, the 16KB cap, recovering batch progress. |
+| [Getting started](https://github.com/gberikov/Mailgunner/blob/master/docs/getting-started.md) | Installation, registration, DI and client lifetime, which credential each operation needs, regions, running the sample. |
+| [Sending messages](https://github.com/gberikov/Mailgunner/blob/master/docs/sending.md) | Personalized batches from a stored template, attachments and per-send options, the 16KB cap, validating addresses, handling errors, recovering batch progress. |
 | [Multiple named clients](https://github.com/gberikov/Mailgunner/blob/master/docs/named-clients.md) | Several Mailgun identities in one application, each with its own domain, key, region and retry settings. |
 | [Automatic retry & backoff](https://github.com/gberikov/Mailgunner/blob/master/docs/retry.md) | What is retried and what is not, `SendRetryMode`, `Retry-After`, the mandatory wait cap, tuning. |
 | [Suppression lists](https://github.com/gberikov/Mailgunner/blob/master/docs/suppressions.md) | Bounces, unsubscribes and complaints — list, get, add, remove, clear, and how paging works. |

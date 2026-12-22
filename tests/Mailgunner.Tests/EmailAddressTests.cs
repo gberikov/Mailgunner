@@ -121,4 +121,45 @@ public class EmailAddressTests
     {
         Assert.Equal(address, new EmailAddress(address).Address);
     }
+
+    [Theory]
+    [InlineData("a@b.com", "a@b.com", null)]
+    [InlineData("  a@b.com ", "a@b.com", null)]
+    [InlineData("<a@b.com>", "a@b.com", null)]
+    [InlineData("Acme <no-reply@acme.com>", "no-reply@acme.com", "Acme")]
+    [InlineData("\"Doe, John\" <a@b.com>", "a@b.com", "Doe, John")]
+    [InlineData("\"A\\\"B\\\\C\" <a@b.com>", "a@b.com", "A\"B\\C")]
+    public void TryParse_reads_bare_and_display_name_forms(string value, string address, string? displayName)
+    {
+        Assert.True(EmailAddress.TryParse(value, out var result));
+        Assert.Equal(new EmailAddress(address, displayName), result);
+        Assert.True(EmailAddress.TryParse(result.ToString(), out var again));
+        Assert.Equal(result, again);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(">")]
+    [InlineData("\" <a@b.com>")]
+    [InlineData("\"A\\\" <a@b.com>")]
+    [InlineData("\"A\"B\" <a@b.com>")]
+    [InlineData("not-an-address")]
+    [InlineData("Acme <>")]
+    [InlineData("victim@x.com, Other <a@b.com>")]
+    [InlineData("A <a@b.com>, B <c@d.com>")]
+    [InlineData("Bob\r\nbcc: evil@x.com <a@b.com>")]
+    public void TryParse_returns_false_for_anything_but_one_valid_address(string? value)
+    {
+        Assert.False(EmailAddress.TryParse(value, out var result));
+        Assert.Equal(default, result);
+    }
+
+    [Fact]
+    public void TryParse_reads_an_empty_quoted_name_as_no_name()
+    {
+        Assert.True(EmailAddress.TryParse("\"\" <a@example.com>", out var result));
+        Assert.Null(result.DisplayName);
+    }
 }

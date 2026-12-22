@@ -12,6 +12,11 @@ internal static class MailgunOptionsContent
 {
     private const string DefaultContentType = "application/octet-stream";
 
+    // IndexOfAny: string.Contains(char) does not exist on netstandard2.0.
+    private static readonly char[] Quote = { '"' };
+
+    private static readonly char[] UrlBreakingCharacters = { '<', '>', ' ' };
+
     /// <summary>
     /// Appends the enrichment parts for <paramref name="options"/>, <paramref name="attachments"/>, and
     /// <paramref name="inlineFiles"/> to <paramref name="content"/>. Each unset option is omitted.
@@ -104,13 +109,22 @@ internal static class MailgunOptionsContent
             MailgunHttp.AddField(content, "h:" + header.Key, headerValue);
         }
 
-        // 7. Custom variables — v:<name>; string values verbatim; blank or control-bearing name rejected.
+        // 7. Custom variables — v:<name>; string values verbatim. HttpClient would send a non-ASCII
+        // field name MIME-encoded ("=?utf-8?B?...?="), silently renaming the variable, so reject it.
         foreach (var variable in options.CustomVariables)
         {
-            if (string.IsNullOrWhiteSpace(variable.Key) || TextGuards.ContainsControlCharacter(variable.Key))
+            if (string.IsNullOrWhiteSpace(variable.Key)
+                || !TextGuards.IsPrintableAscii(variable.Key)
+                || variable.Key.IndexOfAny(Quote) >= 0)
             {
                 throw new ArgumentException(
-                    "A custom variable name must be non-blank and free of control characters.", nameof(options));
+                    "A custom variable name must be non-blank printable ASCII without double quotes.", nameof(options));
+            }
+
+            if (variable.Value is null)
+            {
+                throw new ArgumentException(
+                    $"The custom variable '{variable.Key}' must not be null.", nameof(options));
             }
 
             MailgunHttp.AddField(content, "v:" + variable.Key, variable.Value);
@@ -163,7 +177,7 @@ internal static class MailgunOptionsContent
     /// <param name="unsubscribe">The unsubscribe target to validate and emit.</param>
     /// <exception cref="ArgumentException">
     /// The target is empty (no URL and no mailto), the URL is not an absolute <c>https</c> URI or carries
-    /// control characters / line breaks, one-click is set without an <c>https</c> URL, or a
+    /// control characters / line breaks / spaces / angle brackets, one-click is set without an <c>https</c> URL, or a
     /// <c>List-Unsubscribe</c> / <c>List-Unsubscribe-Post</c> header is also set manually via
     /// <c>CustomHeaders</c> (matched case-insensitively).
     /// </exception>
@@ -198,10 +212,13 @@ internal static class MailgunOptionsContent
         if (hasUrl)
         {
             var url = unsubscribe.Url!;
-            if (TextGuards.ContainsLineBreak(url) || TextGuards.ContainsControlCharacter(url))
+            // '>' would close the bracketed target early and let the rest of the value add another one.
+            // Rejected rather than escaped: escaping would also mangle a %recipient.var% placeholder.
+            if (TextGuards.ContainsControlCharacter(url) || url.IndexOfAny(UrlBreakingCharacters) >= 0)
             {
                 throw new ArgumentException(
-                    "A List-Unsubscribe Url must not contain control characters or line breaks.", nameof(options));
+                    "A List-Unsubscribe Url must not contain control characters, line breaks, spaces, or angle brackets.",
+                    nameof(options));
             }
 
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
@@ -284,7 +301,7 @@ internal static class MailgunOptionsContent
         HttpContent fileContent = file.OpenContent is { } open
             ? new StreamFactoryContent(open, file.Length)
             : new System.Net.Http.ByteArrayContent(file.Content!);
-        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+        fileContent.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(
             string.IsNullOrWhiteSpace(file.ContentType) ? DefaultContentType : file.ContentType!);
         content.Add(fileContent, field, file.FileName);
     }

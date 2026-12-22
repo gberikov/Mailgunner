@@ -40,12 +40,18 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         var result = new List<WebhookRegistration>(dto.Webhooks.Count);
         foreach (var pair in dto.Webhooks)
         {
-            var urls = pair.Value?.Urls;
-            if (urls is null || string.IsNullOrWhiteSpace(pair.Key))
+            if (string.IsNullOrWhiteSpace(pair.Key))
             {
                 throw new MailgunnerException(status, body);
             }
 
+            // Mailgun's schema allows null for an event that has no webhook.
+            if (pair.Value is null)
+            {
+                continue;
+            }
+
+            var urls = pair.Value.Urls ?? throw new MailgunnerException(status, body);
             if (urls.Count == 0)
             {
                 continue;
@@ -201,8 +207,7 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
                 continue;
             }
 
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            if (!IsHttpUrl(url))
             {
                 throw new ArgumentException(
                     $"A callback URL must be an absolute http or https URL; got '{url}'.", paramName);
@@ -247,6 +252,10 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         return new WebhookRegistration(eventType, urls!);
     }
 
+    private static bool IsHttpUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
     private static void ValidateResponseUrls(List<string>? urls, int status, string body)
     {
         if (urls is null || urls.Count == 0)
@@ -256,8 +265,7 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
 
         foreach (var url in urls)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            if (!IsHttpUrl(url))
             {
                 throw new MailgunnerException(status, body);
             }

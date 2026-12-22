@@ -22,7 +22,7 @@
          before discovery. Version tracks the Microsoft.Testing.Platform that xunit.v3 pins. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.3.3" />
     <!-- Test-only: builds an in-memory IConfiguration to exercise the named config-section overload. -->
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
     <!-- Test-only: net48 reference assemblies, so tests/Mailgunner.NetFxTests compiles on a runner
          (e.g. Linux) that has no .NET Framework 4.8 targeting pack installed. -->
     <PackageVersion Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" />
@@ -31,17 +31,17 @@
   <!--
     Permitted runtime dependency catalog (constitution Principle I).
     Pinned and ready for functional features; not referenced by the scaffold library yet.
-    Library floors stay on the 8.0.x train so net8.0 consumers are not forced onto newer Extensions packages.
+    Library floors stay on the 10.0.x (LTS) train so net10.0 consumers are not forced onto newer Extensions packages.
   -->
   <ItemGroup>
-    <PackageVersion Include="System.Text.Json" Version="8.0.6" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <PackageVersion Include="Polly.Core" Version="8.7.0" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="8.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
     <!-- Required by the public API surface on netstandard2.0, not merely chosen: TimeProvider is
-         in-box on net8.0 but on netstandard2.0 it is defined by this package, which otherwise only
+         in-box on net10.0 but on netstandard2.0 it is defined by this package, which otherwise only
          arrives transitively (and unpinned) through Polly.Core. See Mailgunner.csproj. -->
-    <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="10.0.16" />
   </ItemGroup>
 
   <!--
@@ -49,7 +49,7 @@
     Mailgunner package or its dependency set (constitution Principle I scopes to the library).
   -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
