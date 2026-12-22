@@ -4,7 +4,7 @@ namespace Mailgunner.Internal;
 /// Validates a <see cref="MailgunBatchMessage"/>, partitions its recipients into chunks of at most
 /// <see cref="MaxRecipientsPerRequest"/>, and builds the <c>multipart/form-data</c> body for one chunk.
 /// Each chunk reuses the same <c>template</c>/<c>t:*</c> fields, or the same inline <c>text</c>/<c>html</c>
-/// body (mirroring feature 004's rules), and adds a single <c>recipient-variables</c> JSON object keyed
+/// body, and adds a single <c>recipient-variables</c> JSON object keyed
 /// by each recipient's bare address.
 /// </summary>
 internal static class MailgunBatchContent
@@ -136,6 +136,6 @@ internal static class MailgunBatchContent
             map[recipient.Address.Address] = recipient.Variables;
         }
 
-        return System.Text.Json.JsonSerializer.Serialize(map);
+        return MailgunMessageContent.SerializeVariables(map);
     }
 }

@@ -171,4 +171,39 @@ public class AttachmentTests
         Assert.Equal(2, opened);
         Assert.All(stub.Requests, r => Assert.Equal("hello", r.Fields("attachment").Single().Value));
     }
+
+    [Fact]
+    public async Task Content_type_parameters_reach_the_wire()
+    {
+        string? contentType = null;
+        var services = new ServiceCollection();
+        services.AddMailgunner(Domain, SendingKey, MailgunRegion.Us)
+                .ConfigurePrimaryHttpMessageHandler(() => new StubHttpMessageHandler(HttpStatusCode.OK, SuccessBody))
+                .AddHttpMessageHandler(() => new PartContentTypeProbe(value => contentType = value));
+        using var provider = services.BuildServiceProvider();
+        var message = NewMessage();
+        message.Attachments.Add(new MailgunFile("invite.ics", Bytes("BEGIN:VCALENDAR"), "text/calendar; method=REQUEST; charset=utf-8"));
+
+        await provider.GetRequiredService<IMailgunnerClient>().SendAsync(message);
+
+        Assert.Equal("text/calendar; method=REQUEST; charset=utf-8", contentType);
+    }
+
+    [Theory]
+    [InlineData("pdf")]
+    [InlineData("text/plain\r\nX-Injected: yes")]
+    public void MailgunFile_rejects_an_invalid_content_type(string contentType)
+    {
+        Assert.Throws<ArgumentException>(() => new MailgunFile("f.bin", Bytes("x"), contentType));
+        Assert.Throws<ArgumentException>(() => new MailgunFile("f.bin", () => Stream.Null, contentType));
+    }
+
+    private sealed class PartContentTypeProbe(Action<string?> record) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
+        {
+            record(((MultipartFormDataContent)request.Content!).Last().Headers.ContentType?.ToString());
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
 }

@@ -201,8 +201,7 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
                 continue;
             }
 
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            if (!IsHttpUrl(url))
             {
                 throw new ArgumentException(
                     $"A callback URL must be an absolute http or https URL; got '{url}'.", paramName);
@@ -247,6 +246,10 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         return new WebhookRegistration(eventType, urls!);
     }
 
+    private static bool IsHttpUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
     private static void ValidateResponseUrls(List<string>? urls, int status, string body)
     {
         if (urls is null || urls.Count == 0)
@@ -256,8 +259,7 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
 
         foreach (var url in urls)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            if (!IsHttpUrl(url))
             {
                 throw new MailgunnerException(status, body);
             }

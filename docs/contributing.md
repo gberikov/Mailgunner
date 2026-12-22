@@ -1,8 +1,7 @@
 # Building from source
 [← All Mailgunner docs](https://github.com/gberikov/Mailgunner/blob/master/README.md#documentation)
 
-Requires a [.NET SDK](https://dotnet.microsoft.com/download) matching `global.json`
-(a `slnx`-capable SDK; .NET 10 recommended).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download) (see `global.json`).
 
 ```bash
 dotnet restore

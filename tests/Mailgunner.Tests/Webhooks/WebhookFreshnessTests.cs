@@ -68,4 +68,17 @@ public class WebhookFreshnessTests
         Assert.Throws<ArgumentOutOfRangeException>(() => MailgunWebhookSignature.Verify(
             WebhookTestVectors.SigningKey, "1", WebhookTestVectors.Token, new string('0', 64), TimeSpan.Zero));
     }
+
+    [Fact]
+    public void A_digit_moved_from_the_token_to_the_timestamp_is_caught_only_by_the_freshness_check()
+    {
+        // timestamp + token is signed without a separator, so the altered pair keeps a valid signature.
+        const string key = "boundary-key";
+        const string signed = "1766400000" + "7abc";
+        var signature = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(key), System.Text.Encoding.UTF8.GetBytes(signed)));
+
+        Assert.True(MailgunWebhookSignature.Verify(key, "17664000007", "abc", signature));
+        Assert.False(MailgunWebhookSignature.Verify(key, "17664000007", "abc", signature, TimeSpan.FromMinutes(5)));
+    }
 }

@@ -4,6 +4,7 @@ namespace Mailgunner;
 /// The success outcome of a send: Mailgun's message id and accompanying status message. Returned
 /// only when a success (2xx) response body parses into both an <c>id</c> and a <c>message</c>.
 /// </summary>
+[Serializable] // Carried by BatchSendProgress.
 public sealed class SendResult
 {
     /// <summary>

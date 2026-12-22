@@ -13,6 +13,10 @@ services.AddMailgunner("mg.example.com", sendingKey, MailgunRegion.Us);
 - **Sends are special** — `POST /messages` is not idempotent, so by default a send is retried **only on 429**
   (`Retry.SendRetryMode = SendRetryMode.Safe`). Set `SendRetryMode.Full` to retry sends on 408/5xx and transport
   faults too, accepting the risk of duplicate delivery. Suppression and webhook requests always use the full policy.
+- **A retried management call can report its own success as an error.** If the first response is lost (a
+  timeout or `504`) after Mailgun applied the change, the retry sees the new state: `RemoveAsync` and
+  `Webhooks.DeleteAsync` then throw with `404`, and `Webhooks.CreateAsync` can be rejected because the
+  webhook already exists. If you only need the end state, treat a `404` from a delete as done.
 - **Retried** — HTTP `429`, `408`, and any `5xx`, plus transport-level faults with no response
   (timeout, connection reset/refused, DNS failure).
 - **Never retried** — a `4xx` other than `408`/`429` (for example `400`/`401`/`403`/`404`) surfaces immediately as

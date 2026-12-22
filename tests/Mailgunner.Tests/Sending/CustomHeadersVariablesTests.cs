@@ -142,4 +142,18 @@ public class CustomHeadersVariablesTests
         await Assert.ThrowsAsync<System.ArgumentException>(() => client.SendAsync(message));
         Assert.Empty(stub.Requests);
     }
+
+    [Theory]
+    [InlineData("город")]
+    [InlineData("a\"b")]
+    public async Task Variable_name_that_would_be_rewritten_on_the_wire_throws_before_any_request(string name)
+    {
+        var (client, stub) = BuildClient();
+        var message = NewMessage();
+        message.Options.CustomVariables[name] = "value";
+
+        await Assert.ThrowsAsync<System.ArgumentException>(() => client.SendAsync(message));
+
+        Assert.Empty(stub.Requests);
+    }
 }

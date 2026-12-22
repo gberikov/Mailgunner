@@ -74,8 +74,8 @@ Mailgun account default in effect.
 - **Attachments & inline files** — add `MailgunFile(fileName, content, contentType?)` to `Attachments`
   (downloadable) or `InlineFiles` (embeddable, referenced from HTML by content id), or
   `MailgunFile(fileName, () => File.OpenRead(path), contentType)` to stream large files without
-  buffering; the factory is called once per request. When the content type is omitted it defaults to
-  `application/octet-stream`.
+  buffering; the factory is called once per request. The content type may carry parameters
+  (`text/calendar; method=REQUEST`); when omitted it defaults to `application/octet-stream`.
 - **Tags** — `Options.Tags` may carry several values; all are sent (not de-duplicated).
 - **Test mode** — `Options.TestMode = true` exercises the pipeline without delivering.
 - **Tracking** — `Options.TrackingOpens` (on/off) and `Options.TrackingClicks`
@@ -84,7 +84,8 @@ Mailgun account default in effect.
   date-time with a **numeric** timezone offset (for example `Thu, 25 Jun 2026 14:00:00 +0000`), never
   a named zone.
 - **Custom headers & variables** — `Options.CustomHeaders` (`h:` prefix; names are case-insensitive, like
-  mail headers) and `Options.CustomVariables` (`v:` prefix, string values). Custom variables are visible
+  mail headers) and `Options.CustomVariables` (`v:` prefix, string values; names must be
+  printable ASCII). Custom variables are visible
   to recipients in the delivered email's `X-Mailgun-Variables` header: do not store secrets or confidential
   metadata there. Mailgun truncates values above 4KB in events/webhooks.
 - **Reply-To** — `message.ReplyTo = "support@example.com"` emits the `Reply-To` header.
@@ -101,6 +102,45 @@ the request if the template does not supply it either. An explicit `From` overri
 > custom-variable (`v:`), and template (`t:`) parameters at **16KB per request**. Mailgunner does not
 > enforce this client-side; exceeding it causes the service to reject the request, surfaced as a
 > `MailgunnerException` carrying the HTTP status code and response body.
+
+## Validating addresses
+
+Converting a string to `EmailAddress` throws `ArgumentException` for anything but a bare
+`local@domain`. For user input or database rows use `EmailAddress.TryParse`, which does not throw and
+also reads the `Name <local@domain>` form:
+
+```csharp
+foreach (string row in rows)
+{
+    if (EmailAddress.TryParse(row, out EmailAddress address))
+        batch.Recipients.Add(new BatchRecipient(address));
+    else
+        Console.WriteLine($"Skipped: {row}");
+}
+```
+
+A display name with special characters must be quoted (`"Doe, John" <john@example.com>`), so an address
+list is never mistaken for a single address.
+
+## Handling errors
+
+```csharp
+try
+{
+    await client.SendAsync(message, cancellationToken);
+}
+catch (MailgunnerException ex) // Mailgun answered: rejected, or a 2xx body that could not be parsed
+{
+    Console.WriteLine($"HTTP {ex.StatusCode}: {ex.ResponseBody}");
+}
+catch (Exception ex) when (ex is HttpRequestException or TimeoutException) // no answer
+{
+    // The message may still have been accepted. Check before sending it again.
+}
+```
+
+Typical statuses: `400` invalid parameters, `401` wrong key, `404` wrong domain or region, `429` rate
+limit (already retried). Invalid input throws `ArgumentException` before any request is made.
 
 ## Recovering batch progress
 

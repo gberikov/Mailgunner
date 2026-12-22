@@ -55,4 +55,28 @@ public sealed record WebhookRegistration
     /// null; never empty for a registration returned by the service.
     /// </summary>
     public IReadOnlyList<string> Urls { get; }
+
+    /// <summary>Determines whether both registrations have the same event token and the same URLs in the same order.</summary>
+    /// <param name="other">The registration to compare with.</param>
+    /// <returns><see langword="true"/> when the registrations are equal by value.</returns>
+    public bool Equals(WebhookRegistration? other) =>
+        other is not null
+        && string.Equals(EventToken, other.EventToken, StringComparison.Ordinal)
+        && Urls.SequenceEqual(other.Urls, StringComparer.Ordinal);
+
+    /// <summary>Returns a hash code consistent with value equality.</summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode()
+    {
+        unchecked
+        {
+            var hash = StringComparer.Ordinal.GetHashCode(EventToken);
+            foreach (var url in Urls)
+            {
+                hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(url);
+            }
+
+            return hash;
+        }
+    }
 }

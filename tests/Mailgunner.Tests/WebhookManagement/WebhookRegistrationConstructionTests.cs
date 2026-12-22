@@ -30,4 +30,16 @@ public class WebhookRegistrationConstructionTests
     {
         Assert.Throws<ArgumentNullException>(() => new WebhookRegistration(WebhookEventType.Clicked, null!));
     }
+
+    [Fact]
+    public void Registrations_with_the_same_event_and_urls_are_equal_by_value()
+    {
+        var first = new WebhookRegistration(WebhookEventType.Delivered, new List<string> { "https://a.example/" });
+        var second = new WebhookRegistration("delivered", new List<string> { "https://a.example/" });
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, new WebhookRegistration(WebhookEventType.Delivered, new List<string> { "https://b.example/" }));
+        Assert.NotEqual(first, new WebhookRegistration(WebhookEventType.Opened, new List<string> { "https://a.example/" }));
+    }
 }

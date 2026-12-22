@@ -162,9 +162,23 @@ internal static class MailgunMessageContent
 
         if (variables.Count > 0)
         {
-            MailgunHttp.AddField(content, "t:variables", System.Text.Json.JsonSerializer.Serialize(variables));
+            MailgunHttp.AddField(content, "t:variables", SerializeVariables(variables));
         }
     }
+
+    // The default encoder writes every non-ASCII letter as \uXXXX, tripling Cyrillic text against
+    // Mailgun's 16KB cap. The value is a UTF-8 form field, never HTML, so the relaxed encoder is safe.
+    private static readonly System.Text.Json.JsonSerializerOptions VariablesJson = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>Serializes template or recipient variables to the JSON object Mailgun expects.</summary>
+    /// <typeparam name="T">The variable map type.</typeparam>
+    /// <param name="variables">The variables to serialize.</param>
+    /// <returns>The JSON text.</returns>
+    public static string SerializeVariables<T>(T variables) =>
+        System.Text.Json.JsonSerializer.Serialize(variables, VariablesJson);
 
     private static void Validate(MailgunMessage message)
     {

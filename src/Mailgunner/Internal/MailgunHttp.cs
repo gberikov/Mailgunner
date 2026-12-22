@@ -23,7 +23,7 @@ internal static class MailgunHttp
         using (request)
         using (var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false))
         {
-#if NET8_0_OR_GREATER
+#if NET
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 #else
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);

@@ -240,9 +240,10 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
             && string.Equals(uri.Host, baseAddress.Host, StringComparison.OrdinalIgnoreCase)
             && uri.Port == baseAddress.Port;
 
+        // Domains are case-insensitive: the service may not echo the casing the client was configured with.
         var expectedPrefix = $"/v3/{_domain}/{_listSegment}";
         if (!sameOrigin
-            || !uri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.Ordinal))
+            || !uri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException(
                 "The pagination cursor must reference this domain's suppression list on the configured Mailgun host.",

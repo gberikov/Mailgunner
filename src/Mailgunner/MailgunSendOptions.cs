@@ -61,8 +61,8 @@ public sealed class MailgunSendOptions
     /// Gets the arbitrary custom variables that travel with the message and surface in later
     /// tracking/webhook data. Each entry is emitted as <c>v:&lt;name&gt;</c> carrying the supplied string
     /// value verbatim (the library does not serialize structured objects; pre-encode any structured
-    /// data into the string). Names are unique; emission order is immaterial. A blank name is rejected
-    /// with an <see cref="ArgumentException"/> when the request is built.
+    /// data into the string). Names are unique; emission order is immaterial. A name that is blank, not
+    /// printable ASCII, or contains a double quote is rejected with an <see cref="ArgumentException"/> when the request is built.
     /// These values are visible to recipients in the delivered email's <c>X-Mailgun-Variables</c>
     /// header. Do not put credentials or confidential metadata here. Values over 4KB are truncated
     /// in events/webhooks.

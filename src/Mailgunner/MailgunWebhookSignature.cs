@@ -12,7 +12,9 @@ namespace Mailgunner;
 /// <see cref="Verify(string, string, string, string)"/> overload performs no timestamp-freshness
 /// check; use the <see cref="Verify(string, string, string, string, TimeSpan, TimeProvider)"/>
 /// overload to also reject a stale or future timestamp. Token-reuse (replay) checks remain the
-/// consumer's responsibility either way.
+/// consumer's responsibility either way, and are only sound together with the freshness check:
+/// Mailgun signs <c>timestamp + token</c> with no separator, so moving a digit across the boundary
+/// yields a "new" token under the same valid signature, with a timestamp far from the current time.
 /// </remarks>
 public static class MailgunWebhookSignature
 {
@@ -153,7 +155,7 @@ public static class MailgunWebhookSignature
 
     private static bool FixedTimeEquals(byte[] left, byte[] right)
     {
-#if NET8_0_OR_GREATER
+#if NET
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(left, right);
 #else
         // CryptographicOperations is unavailable on netstandard2.0, so do the constant-time compare

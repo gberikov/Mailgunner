@@ -52,6 +52,74 @@ public readonly struct EmailAddress : IEquatable<EmailAddress>
         DisplayName = displayName;
     }
 
+    /// <summary>
+    /// Parses <c>local@domain</c>, <c>Display Name &lt;local@domain&gt;</c>, or
+    /// <c>"Name, Quoted" &lt;local@domain&gt;</c> without throwing, so addresses from user input or a
+    /// database can be checked one by one. The same rules as the constructor apply; a display name
+    /// containing special characters must be quoted, so an address list is never read as one address.
+    /// </summary>
+    /// <param name="value">The text to parse; surrounding whitespace is ignored.</param>
+    /// <param name="result">The parsed address, or the default value when parsing fails.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is a single valid address.</returns>
+    public static bool TryParse(string? value, out EmailAddress result)
+    {
+        result = default;
+        if (value is null || TextGuards.ContainsControlCharacter(value))
+        {
+            return false;
+        }
+
+        var address = value.Trim();
+        string? displayName = null;
+        if (address.Length > 0 && address[address.Length - 1] == '>')
+        {
+            var open = address.LastIndexOf('<');
+            if (open < 0 || !TryParseDisplayName(address.Substring(0, open).Trim(), out displayName))
+            {
+                return false;
+            }
+
+            address = address.Substring(open + 1, address.Length - open - 2);
+        }
+
+        if (!IsPlainAddrSpec(address))
+        {
+            return false;
+        }
+
+        result = new EmailAddress(address, displayName);
+        return true;
+    }
+
+    /// <summary>Reads a bare or quoted display name; the reverse of <see cref="FormatDisplayName"/>.</summary>
+    private static bool TryParseDisplayName(string text, out string? displayName)
+    {
+        displayName = text.Length == 0 ? null : text;
+        if (!NeedsQuoting(text))
+        {
+            return true;
+        }
+
+        if (text.Length < 2 || text[0] != '"' || text[text.Length - 1] != '"')
+        {
+            return false;
+        }
+
+        var name = new System.Text.StringBuilder(text.Length);
+        for (var i = 1; i < text.Length - 1; i++)
+        {
+            if (text[i] == '"' || (text[i] == '\\' && ++i == text.Length - 1))
+            {
+                return false; // An unescaped quote, or an escape that swallows the closing one.
+            }
+
+            name.Append(text[i]);
+        }
+
+        displayName = name.ToString();
+        return true;
+    }
+
     private static readonly char[] DelimiterCharacters = { ',', ';', '<', '>', '"', '(', ')', '[', ']', '\\' };
 
     /// <summary>

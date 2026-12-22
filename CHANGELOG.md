@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `EmailAddress.TryParse` reads `local@domain` and `Name <local@domain>` without throwing.
+- `AddMailgunner(IConfiguration)` binds the unnamed client from a configuration section, as the named
+  overload already did.
+- Documentation: a complete ASP.NET Core webhook endpoint, error handling, client lifetime, address
+  validation, subaccount signatures, and how a retried delete can end in `404`.
+
+### Changed
+
+- Runtime dependencies moved to the 10.0.x (LTS) train: `Microsoft.Extensions.Http`,
+  `Microsoft.Extensions.Options.ConfigurationExtensions`, and on `netstandard2.0` also
+  `System.Text.Json` and `Microsoft.Bcl.TimeProvider`.
+- `WebhookRegistration` compares its `Urls` by content, so two registrations with the same event and
+  URLs are equal.
+- A custom variable name that is not printable ASCII, or contains a double quote, is rejected with
+  `ArgumentException`. Non-ASCII names used to be sent MIME-encoded, that is, under a different name.
+- `MailgunFile` rejects an invalid content type with `ArgumentException` when it is created, instead of a
+  `FormatException` at send time.
+
+### Removed
+
+- The `net8.0` target: .NET 8 reached end of support on 2026-11-10. The package targets `net10.0` and
+  `netstandard2.0`; .NET 8 and 9 apps now get the `netstandard2.0` build.
+
+### Fixed
+
+- On .NET Framework a failed or canceled `SendBatchAsync` threw `ArgumentException` ("Argument passed in
+  is not serializable") instead of the real exception, and lost the list of accepted chunks.
+- Template and recipient variables are no longer sent with every non-ASCII letter escaped as `\uXXXX`,
+  which tripled the size of Cyrillic text against Mailgun's 16KB limit.
+- Attachment content types with parameters, such as `text/calendar; method=REQUEST`, are accepted.
+- Suppression paging no longer fails when the configured domain differs from Mailgun's page links only in
+  letter case.
+
+### Security
+
+- `ListUnsubscribeOptions.Url` rejects spaces and angle brackets, which allowed a crafted URL to add a
+  second unsubscribe target.
+- The webhook documentation no longer presents token tracking alone as replay protection: a signed
+  timestamp/token pair can be re-split into a "new" token, which only the `maxAge` check catches.
+
 ## [0.2.0] - 2026-09-06
 
 ### Added

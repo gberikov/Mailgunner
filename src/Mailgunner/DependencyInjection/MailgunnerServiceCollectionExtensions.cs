@@ -86,6 +86,24 @@ public static class MailgunnerServiceCollectionExtensions
         .RedactLoggedHeaders(RedactedHeaders);
     }
 
+    /// <summary>
+    /// Registers the Mailgunner client, binding <see cref="MailgunnerOptions"/> from a configuration
+    /// section (for example an <c>appsettings.json</c> section). Validation and repeated calls behave as
+    /// in <see cref="AddMailgunner(IServiceCollection, Action{MailgunnerOptions})"/>.
+    /// </summary>
+    /// <param name="services">The service collection to add the client to.</param>
+    /// <param name="configuration">The configuration section bound to <see cref="MailgunnerOptions"/>.</param>
+    /// <returns>An <see cref="IHttpClientBuilder"/> for further configuration of the underlying typed client.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configuration"/> is <see langword="null"/>.</exception>
+    public static IHttpClientBuilder AddMailgunner(
+        this IServiceCollection services, IConfiguration configuration)
+    {
+        Guard.NotNull(services, nameof(services));
+        Guard.NotNull(configuration, nameof(configuration));
+
+        return services.AddMailgunner(options => configuration.Bind(options));
+    }
+
     /// <summary>Headers the HTTP client factory's own request/response logging must never print.</summary>
     private static readonly string[] RedactedHeaders = { "Authorization" };
 

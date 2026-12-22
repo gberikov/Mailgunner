@@ -2,7 +2,7 @@ namespace Mailgunner;
 
 /// <summary>
 /// Retry and backoff tuning for outbound Mailgun requests. Every value has a
-/// constitution-compliant default, so retry is on by default and existing registrations need no
+/// production-ready default, so retry is on by default and existing registrations need no
 /// changes. Exposed through <see cref="MailgunnerOptions.Retry"/>.
 /// </summary>
 public sealed class RetryPolicyOptions

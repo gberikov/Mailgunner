@@ -17,7 +17,7 @@ internal interface IRetryRandom
 /// </summary>
 internal sealed class DefaultRetryRandom : IRetryRandom
 {
-#if NET8_0_OR_GREATER
+#if NET
     /// <inheritdoc />
     public double NextDouble() => Random.Shared.NextDouble();
 #else
