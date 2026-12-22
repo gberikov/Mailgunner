@@ -206,4 +206,8 @@ public class AttachmentTests
             return base.SendAsync(request, cancellationToken);
         }
     }
+
+    [Fact]
+    public void A_negative_length_is_rejected() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MailgunFile("f.bin", () => Stream.Null, length: -1));
 }

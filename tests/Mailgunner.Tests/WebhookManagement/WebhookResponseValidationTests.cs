@@ -10,7 +10,6 @@ public class WebhookResponseValidationTests
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("{\"webhooks\":null}")]
-    [InlineData("{\"webhooks\":{\"delivered\":null}}")]
     [InlineData("{\"webhooks\":{\"delivered\":{}}}")]
     [InlineData("{\"webhooks\":{\"delivered\":{\"urls\":[null]}}}")]
     [InlineData("{\"webhooks\":{\"delivered\":{\"urls\":[\"not-a-url\"]}}}")]

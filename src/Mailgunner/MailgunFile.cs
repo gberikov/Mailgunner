@@ -46,10 +46,16 @@ public sealed class MailgunFile
     /// <param name="length">The optional content length, letting the request carry <c>Content-Length</c> instead of chunked encoding.</param>
     /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty, or whitespace, or contains a control character or a double quote; or <paramref name="contentType"/> is not a valid media type.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="openContent"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
     public MailgunFile(string fileName, Func<Stream> openContent, string? contentType = null, long? length = null)
     {
         ValidateFileName(fileName);
         ValidateContentType(contentType);
+        if (length < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), length, "The content length must not be negative.");
+        }
+
         OpenContent = openContent ?? throw new ArgumentNullException(nameof(openContent));
         FileName = fileName;
         ContentType = contentType;

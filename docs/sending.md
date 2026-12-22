@@ -76,6 +76,8 @@ Mailgun account default in effect.
   `MailgunFile(fileName, () => File.OpenRead(path), contentType)` to stream large files without
   buffering; the factory is called once per request. The content type may carry parameters
   (`text/calendar; method=REQUEST`); when omitted it defaults to `application/octet-stream`.
+- **List-Unsubscribe** — `Options.ListUnsubscribe` emits the unsubscribe headers that Gmail and Yahoo
+  expect from bulk senders: an `https` URL, a `mailto:` address, or both, with optional one-click.
 - **Tags** — `Options.Tags` may carry several values; all are sent (not de-duplicated).
 - **Test mode** — `Options.TestMode = true` exercises the pipeline without delivering.
 - **Tracking** — `Options.TrackingOpens` (on/off) and `Options.TrackingClicks`
@@ -94,6 +96,27 @@ Mailgun account default in effect.
   `TimeZoneLocalize`, `Dkim`, `SecondaryDkim`/`SecondaryDkimPublic`, `ArchiveTo`, `SuppressHeaders`;
   `MailgunMessage.AmpHtml` for an AMP part.
 
+```csharp
+var message = new MailgunMessage
+{
+    From = "news@mg.example.com",
+    Subject = "June digest",
+    Html = "<img src=\"cid:logo.png\"><p>Hello!</p>", // cid: + the inline file's name
+};
+message.To.Add("user@example.com");
+
+message.InlineFiles.Add(new MailgunFile("logo.png", File.ReadAllBytes("logo.png"), "image/png"));
+message.Attachments.Add(new MailgunFile("report.pdf", () => File.OpenRead("report.pdf"), "application/pdf"));
+
+message.Options.Tags.Add("digest");
+message.Options.ListUnsubscribe = new ListUnsubscribeOptions
+{
+    Url = "https://example.com/unsubscribe?u=42",
+    MailtoAddress = "unsubscribe@mg.example.com",
+    OneClick = true, // mail clients POST to Url without opening a page
+};
+```
+
 `MailgunMessage.AmpHtml` can satisfy the body requirement on its own. For stored-template sends,
 `From` can be omitted on either message type to inherit the template's From header; Mailgun rejects
 the request if the template does not supply it either. An explicit `From` overrides the template.
@@ -110,12 +133,13 @@ Converting a string to `EmailAddress` throws `ArgumentException` for anything bu
 also reads the `Name <local@domain>` form:
 
 ```csharp
+var rejected = new List<string>();
 foreach (string row in rows)
 {
     if (EmailAddress.TryParse(row, out EmailAddress address))
         batch.Recipients.Add(new BatchRecipient(address));
     else
-        Console.WriteLine($"Skipped: {row}");
+        rejected.Add(row);
 }
 ```
 
@@ -131,6 +155,7 @@ try
 }
 catch (MailgunnerException ex) // Mailgun answered: rejected, or a 2xx body that could not be parsed
 {
+    // ResponseBody and Message can quote your input, email addresses included. Keep them out of shared logs.
     Console.WriteLine($"HTTP {ex.StatusCode}: {ex.ResponseBody}");
 }
 catch (Exception ex) when (ex is HttpRequestException or TimeoutException) // no answer
@@ -139,8 +164,8 @@ catch (Exception ex) when (ex is HttpRequestException or TimeoutException) // no
 }
 ```
 
-Typical statuses: `400` invalid parameters, `401` wrong key, `404` wrong domain or region, `429` rate
-limit (already retried). Invalid input throws `ArgumentException` before any request is made.
+Typical statuses: `400` invalid parameters, `401` wrong key, `404` wrong domain or region, `429` or
+`420` rate limit (already retried). Invalid input throws `ArgumentException` before any request is made.
 
 ## Recovering batch progress
 

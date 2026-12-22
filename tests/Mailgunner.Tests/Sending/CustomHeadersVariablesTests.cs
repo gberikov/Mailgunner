@@ -156,4 +156,19 @@ public class CustomHeadersVariablesTests
 
         Assert.Empty(stub.Requests);
     }
+
+    [Fact]
+    public async Task A_null_variable_value_is_rejected_by_name()
+    {
+        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, "{}");
+        using var provider = Retry.RetryTestHarness.BuildProvider(stub);
+        var message = Retry.RetryTestHarness.NewMessage();
+        message.Options.CustomVariables["campaign"] = null!;
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(
+            () => provider.GetRequiredService<IMailgunnerClient>().SendAsync(message));
+
+        Assert.Contains("campaign", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(stub.Requests);
+    }
 }

@@ -73,7 +73,7 @@ public sealed record WebhookRegistration
             var hash = StringComparer.Ordinal.GetHashCode(EventToken);
             foreach (var url in Urls)
             {
-                hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(url);
+                hash = (hash * 31) + (url is null ? 0 : StringComparer.Ordinal.GetHashCode(url));
             }
 
             return hash;

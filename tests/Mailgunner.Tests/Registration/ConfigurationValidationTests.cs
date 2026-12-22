@@ -36,6 +36,22 @@ public class ConfigurationValidationTests
         Assert.Contains(ex.Failures, f => f.Contains("sending key", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("key-ключ")]
+    [InlineData("key-\u200babc")] // an invisible character picked up by copy and paste
+    public void Non_ascii_sending_key_fails_at_startup_without_exposing_it(string sendingKey)
+    {
+        var ex = ValidateThrows(o =>
+        {
+            o.Domain = "mg.example.com";
+            o.SendingKey = sendingKey;
+            o.Region = MailgunRegion.Us;
+        });
+
+        Assert.Contains(ex.Failures, f => f.Contains("ASCII", StringComparison.Ordinal));
+        Assert.DoesNotContain(sendingKey, ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Validation_failure_never_exposes_the_sending_key_value()
     {

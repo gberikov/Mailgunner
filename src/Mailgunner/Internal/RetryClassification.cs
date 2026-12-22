@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 
 namespace Mailgunner.Internal;
@@ -10,14 +11,22 @@ namespace Mailgunner.Internal;
 internal static class RetryClassification
 {
     /// <summary>
-    /// Returns <see langword="true"/> for a status code that should be retried: <c>429</c> (rate
-    /// limited), <c>408</c> (request timeout), or any <c>5xx</c> server error. Every other code —
-    /// including a non-429 <c>4xx</c> and any <c>2xx</c>/<c>3xx</c> — is not retryable.
+    /// Returns <see langword="true"/> for a status code that should be retried: a rate limit
+    /// (<see cref="IsRateLimited"/>), <c>408</c> (request timeout), or any <c>5xx</c> server error. Every
+    /// other code — including any other <c>4xx</c> and any <c>2xx</c>/<c>3xx</c> — is not retryable.
     /// </summary>
     /// <param name="statusCode">The HTTP status code.</param>
     /// <returns><see langword="true"/> when the status is retryable.</returns>
     public static bool IsRetryableStatus(int statusCode) =>
-        statusCode == 429 || statusCode == 408 || (statusCode >= 500 && statusCode <= 599);
+        IsRateLimited(statusCode) || statusCode == 408 || (statusCode >= 500 && statusCode <= 599);
+
+    /// <summary>
+    /// Returns <see langword="true"/> for a rate-limit rejection: <c>429</c>, or <c>420</c>, which Mailgun
+    /// returns instead when the recipients limit of <c>/messages</c> is reached.
+    /// </summary>
+    /// <param name="statusCode">The HTTP status code.</param>
+    /// <returns><see langword="true"/> when the request was rejected by a rate limit.</returns>
+    public static bool IsRateLimited(int statusCode) => statusCode == 429 || statusCode == 420;
 
     /// <summary>
     /// Returns <see langword="true"/> for a transient transport-level failure with no usable HTTP
@@ -71,6 +80,26 @@ internal static class RetryClassification
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Converts Mailgun's <c>X-RateLimit-Reset</c> header (the moment the limit resets, in Unix
+    /// milliseconds) to a relative wait. A missing, malformed, or past value yields <see langword="null"/>.
+    /// </summary>
+    /// <param name="headers">The response headers.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The time left until the limit resets, or <see langword="null"/> when none applies.</returns>
+    public static TimeSpan? ParseRateLimitReset(HttpResponseHeaders headers, DateTimeOffset now)
+    {
+        if (!headers.TryGetValues("X-RateLimit-Reset", out var values)
+            || !long.TryParse(values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var reset)
+            || reset > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+        {
+            return null;
+        }
+
+        var wait = DateTimeOffset.FromUnixTimeMilliseconds(reset) - now;
+        return wait > TimeSpan.Zero ? wait : (TimeSpan?)null;
     }
 
     /// <summary>

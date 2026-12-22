@@ -241,9 +241,12 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
             && uri.Port == baseAddress.Port;
 
         // Domains are case-insensitive: the service may not echo the casing the client was configured with.
-        var expectedPrefix = $"/v3/{_domain}/{_listSegment}";
-        if (!sameOrigin
-            || !uri.AbsolutePath.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
+        var listPath = $"/v3/{_domain}/{_listSegment}";
+        var path = uri.AbsolutePath;
+        var sameList = path.StartsWith(listPath, StringComparison.OrdinalIgnoreCase)
+            && (path.Length == listPath.Length || path[listPath.Length] == '/')
+            && path.IndexOf("%2f", StringComparison.OrdinalIgnoreCase) < 0; // An encoded slash could leave the list.
+        if (!sameOrigin || !sameList || uri.UserInfo.Length > 0)
         {
             throw new ArgumentException(
                 "The pagination cursor must reference this domain's suppression list on the configured Mailgun host.",
@@ -273,7 +276,13 @@ internal sealed class MailgunSuppressionList<TEntry, TDto, TAddDto> : ISuppressi
             items.Add(ProjectEntry(dto, status, body));
         }
 
-        return new SuppressionPage<TEntry>(items, page.Paging?.Next);
+        var next = page.Paging?.Next;
+        if (items.Count > 0 && string.Equals(next, uri.OriginalString, StringComparison.Ordinal))
+        {
+            throw new MailgunnerException(status, body); // The page points to itself: following it never ends.
+        }
+
+        return new SuppressionPage<TEntry>(items, next);
     }
 
     private TEntry ProjectEntry(TDto? dto, int status, string body)

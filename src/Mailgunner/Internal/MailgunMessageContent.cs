@@ -51,7 +51,7 @@ internal static class MailgunMessageContent
 
         AppendBody(
             content, message.Text, message.Html, message.Template, message.TemplateVersion,
-            message.GenerateTextFromTemplate, message.TemplateVariables);
+            message.GenerateTextFromTemplate, SerializeTemplateVariables(message.TemplateVariables));
 
         if (!string.IsNullOrEmpty(message.AmpHtml))
         {
@@ -123,7 +123,7 @@ internal static class MailgunMessageContent
     /// <param name="template">The stored-template name, if any.</param>
     /// <param name="templateVersion">The pinned template version, if any.</param>
     /// <param name="generateText">Whether to request a generated plain-text part.</param>
-    /// <param name="variables">The global template variables.</param>
+    /// <param name="variablesJson">The serialized global template variables, or <see langword="null"/> when there are none.</param>
     public static void AppendBody(
         MultipartFormDataContent content,
         string? text,
@@ -131,7 +131,7 @@ internal static class MailgunMessageContent
         string? template,
         string? templateVersion,
         bool generateText,
-        IDictionary<string, object?> variables)
+        string? variablesJson)
     {
         if (!string.IsNullOrEmpty(text))
         {
@@ -160,9 +160,9 @@ internal static class MailgunMessageContent
             MailgunHttp.AddField(content, "t:text", "yes");
         }
 
-        if (variables.Count > 0)
+        if (variablesJson is not null)
         {
-            MailgunHttp.AddField(content, "t:variables", SerializeVariables(variables));
+            MailgunHttp.AddField(content, "t:variables", variablesJson);
         }
     }
 
@@ -172,6 +172,12 @@ internal static class MailgunMessageContent
     {
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
+    /// <summary>Serializes the global template variables, or returns <see langword="null"/> when there are none.</summary>
+    /// <param name="variables">The global template variables.</param>
+    /// <returns>The JSON text, or <see langword="null"/>.</returns>
+    public static string? SerializeTemplateVariables(IDictionary<string, object?> variables) =>
+        variables.Count > 0 ? SerializeVariables(variables) : null;
 
     /// <summary>Serializes template or recipient variables to the JSON object Mailgun expects.</summary>
     /// <typeparam name="T">The variable map type.</typeparam>

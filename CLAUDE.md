@@ -10,7 +10,7 @@ anyone — human or coding agent — touching this repository.
 | `src/Mailgunner/` | The publishable library; the only project that ships to NuGet. |
 | `tests/Mailgunner.Tests/` | Offline xUnit suite. No network, no credentials — this is non-negotiable. |
 | `tests/Mailgunner.NetFxTests/` | net48 tests exercising the netstandard2.0 build. |
-| `tests/Mailgunner.IntegrationTests/` | Opt-in live tests; skipped unless `Mailgun__*` is set. |
+| `tests/Mailgunner.IntegrationTests/` | Opt-in live tests; skipped unless `Mailgun__RunLiveTests=true` and `Mailgun__*` are set. |
 | `samples/Mailgunner.Sample/` | Runnable personalized-batch sample, also the live smoke check. |
 | `docs/` | User documentation, split by topic; `README.md` is the index. |
 | `Directory.Build.props` | Shared build, quality and package settings. |

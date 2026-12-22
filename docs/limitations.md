@@ -6,7 +6,7 @@
   suppression and webhook DTOs use source generation and are unaffected.
 - **.NET 8 and 9** are out of support and have no dedicated build. NuGet gives such apps the
   `netstandard2.0` one, together with the 10.0.x `Microsoft.Extensions.*` packages.
-- **Duplicate delivery vs. retries.** A send is retried only on HTTP 429 by default (`SendRetryMode.Safe`); with
+- **Duplicate delivery vs. retries.** A send is retried only on HTTP 429/420 by default (`SendRetryMode.Safe`); with
   `SendRetryMode.Full` a lost response can lead to the same message being delivered twice.
 - **Timeouts.** Each attempt is bounded by `Retry.AttemptTimeout` up to the response headers; the typed
   `HttpClient.Timeout` bounds the whole call, body reads included, at
@@ -17,8 +17,8 @@
   `AttemptTimeout`), or `TaskCanceledException` (the overall `HttpClient.Timeout` elapsed).
 - **Batch failures.** `SendBatchAsync` is fail-fast. `BatchSendProgress.FromException(ex)` exposes an
   immutable snapshot for HTTP errors, transport failures, cancellation, and serialization failures
-  during chunk processing. It preserves the original exception type. Initial validation errors have
-  no progress because no chunks were processed. The legacy `MailgunnerException.AcceptedResults` /
+  during chunk processing. It preserves the original exception type. Initial validation errors,
+  invalid send options included, have no progress because no chunks were processed. The legacy `MailgunnerException.AcceptedResults` /
   `FailedChunkIndex` properties remain available.
 - **Attachment cancellation.** On .NET 10, source copying receives the request's cancellation token,
   including the attempt timeout. The netstandard2.0 serialization API cannot pass that token to the

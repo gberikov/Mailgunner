@@ -24,6 +24,7 @@ request.
 List results preserve future event types as `WebhookEventType.Unknown`, with the exact wire name
 in `WebhookRegistration.EventToken` and the same typed `Urls` collection. Known types retain their
 enum values. The `Unknown` sentinel is response-only and cannot be passed to management methods.
+Event types that Mailgun reports as `null` have no webhook and are left out of the list.
 Missing response envelopes or invalid URL lists throw `MailgunnerException`; create/update also
 accept a non-blank message-only acknowledgement, using the submitted URLs in the result.
 
@@ -63,7 +64,7 @@ app.MapPost("/hooks/mailgun", (MailgunWebhook hook, IConfiguration configuration
     // Missing fields are null here; Verify returns false for them.
     if (!MailgunWebhookSignature.Verify(
             configuration["Mailgun:WebhookSigningKey"]!,
-            hook.Signature?.Timestamp!, hook.Signature?.Token!, hook.Signature?.Signature!,
+            hook.Signature?.Timestamp, hook.Signature?.Token, hook.Signature?.Signature,
             TimeSpan.FromMinutes(5)))
     {
         return Results.Unauthorized(); // forged, tampered or stale — do not touch suppression state
@@ -71,7 +72,8 @@ app.MapPost("/hooks/mailgun", (MailgunWebhook hook, IConfiguration configuration
 
     string? eventName = hook.EventData.GetProperty("event").GetString(); // "delivered", "complained", …
     string? recipient = hook.EventData.GetProperty("recipient").GetString();
-    app.Logger.LogInformation("{Event} for {Recipient}", eventName, recipient);
+    // Update your own records for the recipient here. Do not log the address: it is personal data.
+    app.Logger.LogInformation("Mailgun event {Event}", eventName);
     return Results.Ok();
 });
 

@@ -32,6 +32,11 @@ internal sealed class MailgunnerOptionsValidator : IValidateOptions<MailgunnerOp
         {
             failures.Add("A Mailgun sending key must be provided (MailgunnerOptions.SendingKey).");
         }
+        else if (!TextGuards.IsPrintableAscii(options.SendingKey.Trim()))
+        {
+            // Encoded for HTTP Basic, such a character would become '?' and every request would fail with 401.
+            failures.Add("The Mailgun sending key must contain only printable ASCII characters (MailgunnerOptions.SendingKey).");
+        }
 
 #if NET
         if (!System.Enum.IsDefined(options.Region))

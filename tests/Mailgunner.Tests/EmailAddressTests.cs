@@ -155,4 +155,11 @@ public class EmailAddressTests
         Assert.False(EmailAddress.TryParse(value, out var result));
         Assert.Equal(default, result);
     }
+
+    [Fact]
+    public void TryParse_reads_an_empty_quoted_name_as_no_name()
+    {
+        Assert.True(EmailAddress.TryParse("\"\" <a@example.com>", out var result));
+        Assert.Null(result.DisplayName);
+    }
 }

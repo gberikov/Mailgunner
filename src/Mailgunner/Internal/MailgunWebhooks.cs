@@ -40,12 +40,18 @@ internal sealed class MailgunWebhooks : IMailgunWebhooks
         var result = new List<WebhookRegistration>(dto.Webhooks.Count);
         foreach (var pair in dto.Webhooks)
         {
-            var urls = pair.Value?.Urls;
-            if (urls is null || string.IsNullOrWhiteSpace(pair.Key))
+            if (string.IsNullOrWhiteSpace(pair.Key))
             {
                 throw new MailgunnerException(status, body);
             }
 
+            // Mailgun's schema allows null for an event that has no webhook.
+            if (pair.Value is null)
+            {
+                continue;
+            }
+
+            var urls = pair.Value.Urls ?? throw new MailgunnerException(status, body);
             if (urls.Count == 0)
             {
                 continue;

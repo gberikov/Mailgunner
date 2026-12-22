@@ -276,11 +276,11 @@ public static class MailgunnerServiceCollectionExtensions
             ConfigureClient(client, provider.GetRequiredService<IOptionsMonitor<MailgunnerOptions>>().Get(name)))
         .AddHttpMessageHandler(provider =>
         {
-            var options = provider.GetRequiredService<IOptionsMonitor<MailgunnerOptions>>().Get(name);
+            var options = provider.GetRequiredService<IOptionsMonitor<MailgunnerOptions>>();
             var timeProvider = provider.GetRequiredService<TimeProvider>();
             var logger = provider.GetRequiredService<ILogger<MailgunResilienceHandler>>();
             var random = provider.GetRequiredService<IRetryRandom>();
-            return new MailgunResilienceHandler(timeProvider, options.Retry, logger, random);
+            return new MailgunResilienceHandler(timeProvider, () => options.Get(name).Retry, logger, random);
         })
         .RedactLoggedHeaders(RedactedHeaders);
     }

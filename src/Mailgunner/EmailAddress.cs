@@ -116,7 +116,7 @@ public readonly struct EmailAddress : IEquatable<EmailAddress>
             name.Append(text[i]);
         }
 
-        displayName = name.ToString();
+        displayName = name.Length == 0 ? null : name.ToString();
         return true;
     }
 

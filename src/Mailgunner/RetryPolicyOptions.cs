@@ -27,7 +27,7 @@ public sealed class RetryPolicyOptions
 
     /// <summary>
     /// Gets or sets the mandatory upper bound applied to <em>every single</em> wait, including a wait
-    /// derived from a server <c>Retry-After</c> header. Must be <c>&gt;= <see cref="BaseDelay"/></c>
+    /// derived from a server <c>Retry-After</c> or <c>X-RateLimit-Reset</c> header. Must be <c>&gt;= <see cref="BaseDelay"/></c>
     /// and at most one day &#8212; above that, .NET Framework 4.8's ~24.9-day timer ceiling (the
     /// lower of the two ceilings across the frameworks this library targets) is exceeded and the
     /// wait cannot be scheduled. Guarantees a hostile or far-future value cannot stall a send
@@ -45,7 +45,7 @@ public sealed class RetryPolicyOptions
 
     /// <summary>
     /// Gets or sets how a message send is retried. Defaults to <see cref="SendRetryMode.Safe"/>
-    /// (retry only on <c>429</c>) because a send is not idempotent. See <see cref="Mailgunner.SendRetryMode"/>.
+    /// (retry only on a rate limit, <c>429</c> or <c>420</c>) because a send is not idempotent. See <see cref="Mailgunner.SendRetryMode"/>.
     /// </summary>
     public SendRetryMode SendRetryMode { get; set; } = SendRetryMode.Safe;
 

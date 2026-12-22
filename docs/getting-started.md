@@ -71,6 +71,25 @@ services.AddMailgunner(configuration.GetSection("Mailgun"));
 var client = serviceProvider.GetRequiredService<IMailgunnerClient>();
 ```
 
+The section for the last form, in `appsettings.json`. Only the first two values are required besides the key:
+
+```json
+{
+  "Mailgun": {
+    "Domain": "mg.example.com",
+    "Region": "Eu",
+    "Retry": {
+      "MaxRetryAttempts": 3,
+      "SendRetryMode": "Safe",
+      "AttemptTimeout": "00:01:40"
+    }
+  }
+}
+```
+
+Keep `SendingKey` out of this file: supply it through the `Mailgun__SendingKey` environment variable, user
+secrets, or your secret store. They all land in the same section.
+
 For **sending**, prefer a **Domain Sending Key**, supplied from configuration or environment.
 It grants only `POST /messages` and `/messages.mime` for its domain. It does **not** authorize
 suppression-list or webhook-management operations. Those need an API key with the corresponding

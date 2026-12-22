@@ -109,4 +109,24 @@ public class SuppressionListPaginationTests
 
         Assert.Single(stub.Requests);
     }
+
+    [Fact]
+    public async Task A_page_that_points_to_itself_is_an_error_not_an_endless_loop()
+    {
+        var (client, stub) = BuildClient();
+        stub.ResponseSelector = _ => (HttpStatusCode.OK, Page(BounceJson("a@x.com"), Next1));
+
+        await Assert.ThrowsAsync<MailgunnerException>(async () =>
+        {
+            await foreach (var _ in client.Suppressions.Bounces.ListAsync())
+            {
+            }
+        });
+
+        Assert.Equal(2, stub.Requests.Count);
+    }
+
+    [Fact]
+    public void A_page_requires_its_items() =>
+        Assert.Throws<ArgumentNullException>(() => new SuppressionPage<Bounce>(null!, null));
 }

@@ -12,6 +12,9 @@ internal static class MailgunOptionsContent
 {
     private const string DefaultContentType = "application/octet-stream";
 
+    // IndexOfAny: string.Contains(char) does not exist on netstandard2.0.
+    private static readonly char[] Quote = { '"' };
+
     private static readonly char[] UrlBreakingCharacters = { '<', '>', ' ' };
 
     /// <summary>
@@ -110,10 +113,18 @@ internal static class MailgunOptionsContent
         // field name MIME-encoded ("=?utf-8?B?...?="), silently renaming the variable, so reject it.
         foreach (var variable in options.CustomVariables)
         {
-            if (string.IsNullOrWhiteSpace(variable.Key) || !IsPrintableAscii(variable.Key))
+            if (string.IsNullOrWhiteSpace(variable.Key)
+                || !TextGuards.IsPrintableAscii(variable.Key)
+                || variable.Key.IndexOfAny(Quote) >= 0)
             {
                 throw new ArgumentException(
                     "A custom variable name must be non-blank printable ASCII without double quotes.", nameof(options));
+            }
+
+            if (variable.Value is null)
+            {
+                throw new ArgumentException(
+                    $"The custom variable '{variable.Key}' must not be null.", nameof(options));
             }
 
             MailgunHttp.AddField(content, "v:" + variable.Key, variable.Value);
@@ -293,19 +304,6 @@ internal static class MailgunOptionsContent
         fileContent.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(
             string.IsNullOrWhiteSpace(file.ContentType) ? DefaultContentType : file.ContentType!);
         content.Add(fileContent, field, file.FileName);
-    }
-
-    private static bool IsPrintableAscii(string name)
-    {
-        foreach (var c in name)
-        {
-            if (c < ' ' || c > '~' || c == '"')
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>
