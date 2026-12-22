@@ -7,6 +7,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `client.Logs` reads Mailgun's event logs: what happened to a message after it was accepted. It filters by
+  period, event, message id, recipient, tag, and other attributes, and follows pagination.
+- `MailgunWebhook.TryParse` reads an incoming event webhook: the signature fields for
+  `MailgunWebhookSignature` and the event as a `LogEvent`, the type `client.Logs` returns.
+- `Mailgunner.AspNetCore`, a new package: `MapMailgunWebhook` maps an endpoint that reads a webhook, verifies
+  its signature, and calls your handler with it.
+- `client.Webhooks.EnsureAsync` registers a callback URL for the event types that do not have it yet.
+- `RemoveIfExistsAsync` on every suppression list: an address that is not there is not an error.
+- `MailgunEventNames` has the known values of `LogEvent.Event`.
+- Documentation: testing code that uses the library.
+- `client.Templates` manages the domain's stored templates and their versions.
+- `client.SendMimeAsync` sends a ready-made MIME message.
+- `client.Messages` reads and resends stored messages, reports the state of the sending queues, and deletes
+  the domain's scheduled mail.
+- `client.Suppressions.Allowlist` manages the addresses and domains that never land on the bounce list.
+- `EmailAddress.TryParse` reads `local@domain` and `Name <local@domain>` without throwing.
+- `AddMailgunner(IConfiguration)` binds the unnamed client from a configuration section, as the named
+  overload already did.
+- Rate limits: HTTP `420`, which Mailgun returns for the recipients limit of `/messages`, is retried like
+  `429`, for sends too. Without a `Retry-After` header the wait follows Mailgun's `X-RateLimit-Reset`.
+- Documentation: a complete ASP.NET Core webhook endpoint, error handling, client lifetime, address
+  validation, subaccount signatures, how a retried delete can end in `404`, `appsettings.json`,
+  attachments with `List-Unsubscribe`, and email addresses in HTTP logs.
+
+### Changed
+
+- `IMailgunnerClient`, `IMailgunSuppressions` and `IMailgunWebhooks` have new members. Code that only calls them is not affected;
+  your own implementations, such as hand-written test doubles, must add them.
+- Runtime dependencies moved to the 10.0.x (LTS) train: `Microsoft.Extensions.Http`,
+  `Microsoft.Extensions.Options.ConfigurationExtensions`, and on `netstandard2.0` also
+  `System.Text.Json` and `Microsoft.Bcl.TimeProvider`.
+- `WebhookRegistration` compares its `Urls` by content, so two registrations with the same event and
+  URLs are equal.
+- A custom variable name that is not printable ASCII, or contains a double quote, is rejected with
+  `ArgumentException`. Non-ASCII names used to be sent MIME-encoded, that is, under a different name.
+- `SendBatchAsync` checks the send options before the first chunk. An invalid option is now a plain
+  `ArgumentException` without `BatchSendProgress`, also when the recipient list is empty.
+- A sending key with characters outside printable ASCII fails validation at startup. It used to be sent
+  altered, and every request ended in `401`.
+- A negative `MailgunFile` length, null `SuppressionPage` items, and a null custom variable value are
+  rejected with a clear argument exception.
+- `MailgunWebhookSignature.Verify` accepts nullable timestamp, token, and signature; a missing one still
+  yields `false`.
+- `MailgunFile` rejects an invalid content type with `ArgumentException` when it is created, instead of a
+  `FormatException` at send time.
+
+### Removed
+
+- The `net8.0` target: .NET 8 reached end of support on 2026-11-10. The package targets `net10.0` and
+  `netstandard2.0`; .NET 8 and 9 apps now get the `netstandard2.0` build.
+
+### Fixed
+
+- On .NET Framework a failed or canceled `SendBatchAsync` threw `ArgumentException` ("Argument passed in
+  is not serializable") instead of the real exception, and lost the list of accepted chunks.
+- Template and recipient variables are no longer sent with every non-ASCII letter escaped as `\uXXXX`,
+  which tripled the size of Cyrillic text against Mailgun's 16KB limit.
+- Attachment content types with parameters, such as `text/calendar; method=REQUEST`, are accepted.
+- `Webhooks.ListAsync` no longer fails when Mailgun reports an event type without a webhook as `null`.
+- A named client applies reloaded retry settings to the next request. After a switch from
+  `SendRetryMode.Full` to `Safe` it could keep retrying sends, and duplicating emails, for minutes.
+- Batch template variables are serialized once, as documented, so every chunk gets identical values.
+- A suppression page whose next pointer leads back to itself is reported as an error, not followed forever.
+- `EmailAddress.TryParse` reads an empty quoted display name as no name, and hashing a
+  `WebhookRegistration` with a null URL no longer throws.
+- Suppression paging no longer fails when the configured domain differs from Mailgun's page links only in
+  letter case.
+
+### Security
+
+- `ListUnsubscribeOptions.Url` rejects spaces and angle brackets, which allowed a crafted URL to add a
+  second unsubscribe target.
+- A suppression cursor is followed only when its path is exactly this list: a longer name, an encoded slash,
+  or embedded user information is rejected.
+- The webhook documentation no longer presents token tracking alone as replay protection: a signed
+  timestamp/token pair can be re-split into a "new" token, which only the `maxAge` check catches.
+
 ## [0.2.0] - 2026-09-06
 
 ### Added

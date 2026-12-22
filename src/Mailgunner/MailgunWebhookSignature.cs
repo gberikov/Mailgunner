@@ -12,11 +12,17 @@ namespace Mailgunner;
 /// <see cref="Verify(string, string, string, string)"/> overload performs no timestamp-freshness
 /// check; use the <see cref="Verify(string, string, string, string, TimeSpan, TimeProvider)"/>
 /// overload to also reject a stale or future timestamp. Token-reuse (replay) checks remain the
-/// consumer's responsibility either way.
+/// consumer's responsibility either way, and are only sound together with the freshness check:
+/// Mailgun signs <c>timestamp + token</c> with no separator, so moving a digit across the boundary
+/// yields a "new" token under the same valid signature, with a timestamp far from the current time.
+/// The signature does not cover the event itself, so a check of the event id does not replace the token check.
 /// </remarks>
 public static class MailgunWebhookSignature
 {
     private const string HexDigits = "0123456789abcdef";
+
+    /// <summary>The length of an HMAC-SHA256 value in hexadecimal.</summary>
+    private const int SignatureLength = 64;
 
     /// <summary>
     /// Determines whether a webhook is authentic by validating its signature. The webhook is
@@ -42,7 +48,7 @@ public static class MailgunWebhookSignature
     /// <paramref name="signingKey"/> is <see langword="null"/>, empty, or whitespace. This is a
     /// configuration error surfaced to the caller, distinct from a forged webhook.
     /// </exception>
-    public static bool Verify(string signingKey, string timestamp, string token, string signature)
+    public static bool Verify(string signingKey, string? timestamp, string? token, string? signature)
     {
         if (string.IsNullOrWhiteSpace(signingKey))
         {
@@ -50,8 +56,9 @@ public static class MailgunWebhookSignature
         }
 
         // The three webhook-supplied values are untrusted: any missing field fails closed to
-        // "not authentic" rather than throwing.
-        if (timestamp is null || token is null || signature is null)
+        // "not authentic" rather than throwing. The expected length is public, so an oversized
+        // signature is dropped before any work is spent on it.
+        if (timestamp is null || token is null || signature is null || signature.Length != SignatureLength)
         {
             return false;
         }
@@ -63,8 +70,7 @@ public static class MailgunWebhookSignature
             mac = hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(timestamp + token));
         }
 
-        // Compare in the produced-lowercase-hex domain. A wrong-length signature is rejected by the
-        // length check inside the fixed-time comparison; a non-hexadecimal signature simply fails to
+        // Compare in the produced-lowercase-hex domain. A non-hexadecimal signature simply fails to
         // match — there is no hex-decode path that could throw.
         byte[] expected = System.Text.Encoding.ASCII.GetBytes(ToLowerHex(mac));
         byte[] provided = System.Text.Encoding.ASCII.GetBytes(signature);
@@ -89,9 +95,9 @@ public static class MailgunWebhookSignature
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxAge"/> is not positive.</exception>
     public static bool Verify(
         string signingKey,
-        string timestamp,
-        string token,
-        string signature,
+        string? timestamp,
+        string? token,
+        string? signature,
         TimeSpan maxAge,
         TimeProvider? timeProvider = null)
     {
@@ -110,7 +116,7 @@ public static class MailgunWebhookSignature
         return authentic && fresh;
     }
 
-    private static bool IsFresh(string timestamp, TimeSpan maxAge, TimeProvider? timeProvider)
+    private static bool IsFresh(string? timestamp, TimeSpan maxAge, TimeProvider? timeProvider)
     {
         // The timestamp is attacker-controlled, so the parse is strict: NumberStyles.None rejects a
         // leading sign, whitespace, a decimal point, thousands separators, and hex — only plain ASCII
@@ -153,7 +159,7 @@ public static class MailgunWebhookSignature
 
     private static bool FixedTimeEquals(byte[] left, byte[] right)
     {
-#if NET8_0_OR_GREATER
+#if NET
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(left, right);
 #else
         // CryptographicOperations is unavailable on netstandard2.0, so do the constant-time compare

@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Multi-targeted so the published net10.0 and net8.0 assets are both actually executed. -->
-    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IsTestProject>true</IsTestProject>
@@ -21,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mailgunner\Mailgunner.csproj" />
+    <ProjectReference Include="..\..\src\Mailgunner.AspNetCore\Mailgunner.AspNetCore.csproj" />
     <ProjectReference Include="..\..\samples\Mailgunner.Sample\Mailgunner.Sample.csproj" />
   </ItemGroup>
 

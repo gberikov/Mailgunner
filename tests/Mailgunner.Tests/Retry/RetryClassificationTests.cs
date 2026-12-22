@@ -8,6 +8,7 @@ public class RetryClassificationTests
 {
     [Theory]
     [InlineData(429, true)]
+    [InlineData(420, true)]
     [InlineData(408, true)]
     [InlineData(500, true)]
     [InlineData(503, true)]

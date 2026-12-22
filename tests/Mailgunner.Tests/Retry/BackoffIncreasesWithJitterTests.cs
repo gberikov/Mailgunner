@@ -133,11 +133,11 @@ public class BackoffIncreasesWithJitterTests
         };
         var handler = new MailgunResilienceHandler(
             TimeProvider.System,
-            retry,
+            () => retry,
             NullLogger<MailgunResilienceHandler>.Instance,
             new DefaultRetryRandom());
 
-        var delay = handler.ComputeBackoffDelay(9); // 0-based: the 10th and last permitted attempt
+        var delay = handler.ComputeBackoffDelay(retry, 9); // 0-based: the 10th and last permitted attempt
 
         Assert.True(delay >= TimeSpan.Zero, $"expected a non-negative delay, got {delay}");
         Assert.Equal(TimeSpan.MaxValue, delay);

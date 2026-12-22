@@ -9,7 +9,7 @@ namespace Mailgunner.Internal;
 internal sealed class MailgunnerOptionsValidator : IValidateOptions<MailgunnerOptions>
 {
     // Both TFMs' timer APIs reject a delay above their ceiling (Int32.MaxValue ms ≈ 24.9 days on
-    // .NET Framework, ~49.7 days on .NET 8). Bound well below the lower one so any accepted
+    // .NET Framework, ~49.7 days on modern .NET). Bound well below the lower one so any accepted
     // configuration is valid on every target the library ships for.
     private static readonly TimeSpan MaxAllowedDuration = TimeSpan.FromDays(1);
 
@@ -32,8 +32,13 @@ internal sealed class MailgunnerOptionsValidator : IValidateOptions<MailgunnerOp
         {
             failures.Add("A Mailgun sending key must be provided (MailgunnerOptions.SendingKey).");
         }
+        else if (!TextGuards.IsPrintableAscii(options.SendingKey.Trim()))
+        {
+            // Encoded for HTTP Basic, such a character would become '?' and every request would fail with 401.
+            failures.Add("The Mailgun sending key must contain only printable ASCII characters (MailgunnerOptions.SendingKey).");
+        }
 
-#if NET8_0_OR_GREATER
+#if NET
         if (!System.Enum.IsDefined(options.Region))
 #else
         if (!System.Enum.IsDefined(typeof(MailgunRegion), options.Region))
@@ -49,7 +54,7 @@ internal sealed class MailgunnerOptionsValidator : IValidateOptions<MailgunnerOp
         }
         else
         {
-#if NET8_0_OR_GREATER
+#if NET
             if (!Enum.IsDefined(retry.SendRetryMode))
 #else
             if (!Enum.IsDefined(typeof(SendRetryMode), retry.SendRetryMode))

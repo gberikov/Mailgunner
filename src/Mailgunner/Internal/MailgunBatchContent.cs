@@ -4,7 +4,7 @@ namespace Mailgunner.Internal;
 /// Validates a <see cref="MailgunBatchMessage"/>, partitions its recipients into chunks of at most
 /// <see cref="MaxRecipientsPerRequest"/>, and builds the <c>multipart/form-data</c> body for one chunk.
 /// Each chunk reuses the same <c>template</c>/<c>t:*</c> fields, or the same inline <c>text</c>/<c>html</c>
-/// body (mirroring feature 004's rules), and adds a single <c>recipient-variables</c> JSON object keyed
+/// body, and adds a single <c>recipient-variables</c> JSON object keyed
 /// by each recipient's bare address.
 /// </summary>
 internal static class MailgunBatchContent
@@ -17,14 +17,14 @@ internal static class MailgunBatchContent
 
     /// <summary>
     /// Validates the batch before any request is issued: null message, missing sender, a missing or
-    /// conflicting template/inline-body combination, template data without a template, and duplicate
-    /// recipient addresses are all rejected. An empty recipient list is valid.
+    /// conflicting template/inline-body combination, template data without a template, invalid send
+    /// options, and duplicate recipient addresses are all rejected. An empty recipient list is valid.
     /// </summary>
     /// <param name="message">The batch to validate.</param>
     /// <exception cref="ArgumentNullException"><paramref name="message"/> is null.</exception>
     /// <exception cref="ArgumentException">
     /// The batch is missing a sender, has neither a Template nor an inline body (or both), has template
-    /// data without a Template, or contains a duplicate recipient address.
+    /// data without a Template, has an invalid send option, or contains a duplicate recipient address.
     /// </exception>
     public static void Validate(MailgunBatchMessage message)
     {
@@ -38,6 +38,14 @@ internal static class MailgunBatchContent
         MailgunMessageContent.ValidateBodyOrTemplate(
             message.Text, message.Html, message.Template, message.TemplateVersion,
             message.GenerateTextFromTemplate, message.TemplateVariables.Count, nameof(message));
+
+        // Rendering the shared options is their validation; do it once here, so an invalid option is
+        // reported as a validation error and not as a failure of the first chunk.
+        using (var discarded = new MultipartFormDataContent())
+        {
+            MailgunOptionsContent.Append(
+                discarded, message.Options, message.Attachments, message.InlineFiles, message.ReplyTo);
+        }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var recipient in message.Recipients)
@@ -92,10 +100,12 @@ internal static class MailgunBatchContent
     /// </summary>
     /// <param name="message">The batch supplying the shared body/template fields and global variables.</param>
     /// <param name="chunk">The recipients in this chunk, in order.</param>
+    /// <param name="templateVariables">The global variables, serialized once for the whole batch; <see langword="null"/> when there are none.</param>
     /// <returns>The multipart content to POST for this chunk.</returns>
     public static MultipartFormDataContent BuildChunk(
         MailgunBatchMessage message,
-        IReadOnlyList<BatchRecipient> chunk)
+        IReadOnlyList<BatchRecipient> chunk,
+        string? templateVariables)
     {
         var content = new MultipartFormDataContent();
 
@@ -116,7 +126,7 @@ internal static class MailgunBatchContent
 
         MailgunMessageContent.AppendBody(
             content, message.Text, message.Html, message.Template, message.TemplateVersion,
-            message.GenerateTextFromTemplate, message.TemplateVariables);
+            message.GenerateTextFromTemplate, templateVariables);
 
         MailgunHttp.AddField(content, "recipient-variables", SerializeRecipientVariables(chunk));
 
@@ -136,6 +146,6 @@ internal static class MailgunBatchContent
             map[recipient.Address.Address] = recipient.Variables;
         }
 
-        return System.Text.Json.JsonSerializer.Serialize(map);
+        return MailgunMessageContent.SerializeVariables(map);
     }
 }

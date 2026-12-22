@@ -16,14 +16,16 @@ public sealed class MailgunFile
     /// <param name="fileName">The file name carried on the file part. Required, non-blank.</param>
     /// <param name="content">The raw file bytes. Required (may be empty). The array is referenced, not copied.</param>
     /// <param name="contentType">
-    /// The optional content (MIME) type. When null or blank, <c>application/octet-stream</c> is used on
-    /// the wire; the file name is not inspected to infer a type.
+    /// The optional content (MIME) type, with parameters if needed (<c>text/calendar; method=REQUEST</c>).
+    /// When null or blank, <c>application/octet-stream</c> is used on the wire; the file name is not
+    /// inspected to infer a type.
     /// </param>
-    /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty, or whitespace, or contains a control character or a double quote.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty, or whitespace, or contains a control character or a double quote; or <paramref name="contentType"/> is not a valid media type.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is null.</exception>
     public MailgunFile(string fileName, byte[] content, string? contentType = null)
     {
         ValidateFileName(fileName);
+        ValidateContentType(contentType);
         Content = content ?? throw new ArgumentNullException(nameof(content));
         FileName = fileName;
         ContentType = contentType;
@@ -33,7 +35,7 @@ public sealed class MailgunFile
     /// Initializes a stream-backed file. <paramref name="openContent"/> is invoked once per request that
     /// carries the file (each batch chunk and each retry), so it must return a fresh readable stream every
     /// time; the library disposes each stream after copying it, including on cancellation or failure.
-    /// On .NET 8 and later the source copy receives the request/attempt cancellation token. The
+    /// On modern .NET the source copy receives the request/attempt cancellation token. The
     /// netstandard2.0 HttpContent API has no cancellation-aware serialization overload, so a stalled
     /// source read on that target must enforce its own timeout. The synchronous factory itself must
     /// return promptly on every target.
@@ -42,11 +44,18 @@ public sealed class MailgunFile
     /// <param name="openContent">Opens a fresh stream over the content. Required.</param>
     /// <param name="contentType">The optional MIME type; <c>application/octet-stream</c> when null/blank.</param>
     /// <param name="length">The optional content length, letting the request carry <c>Content-Length</c> instead of chunked encoding.</param>
-    /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty, or whitespace, or contains a control character or a double quote.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty, or whitespace, or contains a control character or a double quote; or <paramref name="contentType"/> is not a valid media type.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="openContent"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
     public MailgunFile(string fileName, Func<Stream> openContent, string? contentType = null, long? length = null)
     {
         ValidateFileName(fileName);
+        ValidateContentType(contentType);
+        if (length < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length), length, "The content length must not be negative.");
+        }
+
         OpenContent = openContent ?? throw new ArgumentNullException(nameof(openContent));
         FileName = fileName;
         ContentType = contentType;
@@ -72,6 +81,18 @@ public sealed class MailgunFile
         {
             throw new ArgumentException(
                 "A file name must not contain control characters or double quotes.", nameof(fileName));
+        }
+    }
+
+    private static void ValidateContentType(string? contentType)
+    {
+        if (!string.IsNullOrWhiteSpace(contentType)
+            && (Internal.TextGuards.ContainsControlCharacter(contentType!)
+                || !System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(contentType, out _)))
+        {
+            throw new ArgumentException(
+                "A content type must be a valid media type, such as application/pdf or text/calendar; method=REQUEST.",
+                nameof(contentType));
         }
     }
 

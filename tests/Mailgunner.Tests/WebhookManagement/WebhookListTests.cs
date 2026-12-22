@@ -49,4 +49,15 @@ public class WebhookListTests
         Assert.Equal(400, ex.StatusCode);
         Assert.Equal(body, ex.ResponseBody);
     }
+
+    [Fact]
+    public async Task List_skips_event_types_reported_as_null()
+    {
+        var (client, _) = WebhookHarness.BuildClient(
+            HttpStatusCode.OK, "{\"webhooks\":{\"accepted\":null,\"delivered\":{\"urls\":[\"https://a\"]},\"opened\":null}}");
+
+        var registration = Assert.Single(await client.Webhooks.ListAsync());
+
+        Assert.Equal(WebhookEventType.Delivered, registration.EventType);
+    }
 }

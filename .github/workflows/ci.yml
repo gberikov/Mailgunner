@@ -23,18 +23,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
-        # Pinned to a commit SHA (v4.2.2) for supply-chain integrity; Dependabot bumps it.
+        # Pinned to a commit SHA for supply-chain integrity; Dependabot bumps it.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history + tags so MinVer can resolve the version deterministically.
           fetch-depth: 0
 
       - name: Setup .NET
-        # Pinned to a commit SHA (v4.3.1) for supply-chain integrity; Dependabot bumps it.
+        # Pinned to a commit SHA for supply-chain integrity; Dependabot bumps it.
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # The .NET 8 runtime for the net8.0 test leg; global.json pins the SDK used to build.
-          dotnet-version: 8.0.x
+          # global.json pins the SDK, which also carries the .NET 10 runtime the tests run on.
           global-json-file: global.json
 
       - name: Restore
@@ -58,12 +57,20 @@ jobs:
       - name: Build
         run: dotnet build --configuration Release --no-restore
 
-      - name: Test (net10.0, net8.0)
+      - name: Test (net10.0)
         run: dotnet test --project tests/Mailgunner.Tests --configuration Release --no-build
 
       - name: Test (net48, netstandard2.0 asset)
         if: runner.os == 'Windows'
         run: dotnet test --project tests/Mailgunner.NetFxTests --configuration Release --no-build
+
+      - name: Pack (package validation)
+        if: runner.os == 'Linux'
+        # Package validation runs only on pack. Without this step an accidental breaking API change
+        # would first surface on the release tag, which the repository ruleset forbids deleting.
+        run: |
+          dotnet pack src/Mailgunner/Mailgunner.csproj --configuration Release --no-build
+          dotnet pack src/Mailgunner.AspNetCore/Mailgunner.AspNetCore.csproj --configuration Release --no-build
 
   release:
     # Only a `v*` tag, and only after the whole test matrix is green. MinVer derives the package
@@ -88,7 +95,9 @@ jobs:
 
       - name: Pack
         # Builds, then packs with package validation (EnablePackageValidation) into artifacts/.
-        run: dotnet pack src/Mailgunner/Mailgunner.csproj --configuration Release --output artifacts
+        run: |
+          dotnet pack src/Mailgunner/Mailgunner.csproj --configuration Release --output artifacts
+          dotnet pack src/Mailgunner.AspNetCore/Mailgunner.AspNetCore.csproj --configuration Release --output artifacts
 
       - name: Log in to NuGet (trusted publishing)
         id: nuget-login

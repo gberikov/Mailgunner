@@ -14,7 +14,7 @@ public sealed class ListUnsubscribeOptions
     /// <summary>
     /// Gets or sets the <c>https</c> unsubscribe endpoint. Required when <see cref="OneClick"/> is
     /// <see langword="true"/>. When present it must be an absolute <c>https</c> URI free of control
-    /// characters and line breaks; it is emitted verbatim inside angle brackets in the
+    /// characters, line breaks, spaces, and angle brackets; it is emitted verbatim inside angle brackets in the
     /// <c>List-Unsubscribe</c> header. A null, empty, or whitespace-only value is treated as "no URL".
     /// </summary>
     public string? Url { get; set; }

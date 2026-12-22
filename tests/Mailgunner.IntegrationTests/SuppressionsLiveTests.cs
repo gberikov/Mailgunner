@@ -15,9 +15,10 @@ public class SuppressionsLiveTests
         var client = Live.Client!;
         var address = $"live-{Guid.NewGuid():N}@example.com";
 
-        await client.Suppressions.Bounces.AddAsync(new Bounce { Address = address, Code = "550", Error = "live test" }, ct);
         try
         {
+            await client.Suppressions.Bounces.AddAsync(new Bounce { Address = address, Code = "550", Error = "live test" }, ct);
+
             var fetched = await client.Suppressions.Bounces.GetAsync(address, ct);
             Assert.Equal(address, fetched.Address);
             Assert.NotNull(fetched.CreatedAt); // "UTC" timestamps must parse
@@ -29,7 +30,7 @@ public class SuppressionsLiveTests
         finally
         {
             // Best-effort: never lets a cleanup failure mask the assertions above.
-            await Live.CleanupAsync(() => client.Suppressions.Bounces.RemoveAsync(address, ct));
+            await Live.CleanupAsync(() => client.Suppressions.Bounces.RemoveAsync(address, CancellationToken.None));
         }
 
         var ex = await Assert.ThrowsAsync<MailgunnerException>(() => client.Suppressions.Bounces.GetAsync(address, ct));
@@ -50,21 +51,22 @@ public class SuppressionsLiveTests
         var allTags = new[] { "*" };
         var newsletterTags = new[] { "newsletter" };
 
-        await client.Suppressions.Unsubscribes.AddRangeAsync(new[]
-        {
-            new Unsubscribe { Address = a, Tags = allTags },
-            new Unsubscribe { Address = b, Tags = newsletterTags },
-        }, ct);
         try
         {
+            await client.Suppressions.Unsubscribes.AddRangeAsync(new[]
+            {
+                new Unsubscribe { Address = a, Tags = allTags },
+                new Unsubscribe { Address = b, Tags = newsletterTags },
+            }, ct);
+
             Assert.Equal(a, (await client.Suppressions.Unsubscribes.GetAsync(a, ct)).Address);
         }
         finally
         {
             // Each removal is isolated: one throwing does not stop the other from being attempted,
             // and neither can mask the assertion above.
-            await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(a, ct));
-            await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(b, ct));
+            await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(a, CancellationToken.None));
+            await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(b, CancellationToken.None));
         }
     }
 }

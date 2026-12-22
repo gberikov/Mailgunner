@@ -40,8 +40,36 @@ await client.Suppressions.Complaints.ClearAsync(ct);                            
   unsubscribe's `Tags`) as JSON. **`AddRangeAsync`** sends many entries as a JSON array (chunked by 1000
   per request). **`RemoveAsync`** deletes a single address; **`ClearAsync`** deletes every entry on the
   list.
+- **`RemoveIfExistsAsync`** is for synchronizing: it returns `false` instead of throwing when the address is
+  not on the list. Mailgun answers `404` for a wrong domain or region too, so after a `404` the method reads
+  one entry of the list; a wrong configuration still throws.
 - Any non-success response — including a not-found `GetAsync`/`RemoveAsync` — surfaces a
   `MailgunnerException` carrying the HTTP status code and raw response body.
-- Malformed success responses also throw `MailgunnerException`: a missing `items` array or an entry
-  without an address is a protocol error, not an empty list. A valid `items: []` is an empty page.
+- Malformed success responses also throw `MailgunnerException`: a missing `items` array, an entry
+  without an address, or a page whose next pointer leads back to itself is a protocol error, not an
+  empty list. A valid `items: []` is an empty page.
+- **Addresses in HTTP logs.** `GetAsync` and `RemoveAsync` put the address in the request path, and .NET's
+  standard `HttpClient` logging writes that path at `Information` level. If your logs must not contain
+  email addresses, raise the `System.Net.Http.HttpClient` category to `Warning`, or remove those loggers
+  for this client:
+
+```csharp
+services.AddMailgunner(configuration.GetSection("Mailgun")).RemoveAllLoggers();
+```
+
+## Allowlist
+
+`Suppressions.Allowlist` is the opposite list: addresses and domains that Mailgun never adds to *bounces*,
+even after a permanent failure. It does not affect unsubscribes and complaints. The operations are the same:
+
+```csharp
+await client.Suppressions.Allowlist.AddAsync(new AllowlistEntry { Value = "user@example.com" }, ct);
+await client.Suppressions.Allowlist.AddAsync(new AllowlistEntry { Value = "example.org" }, ct); // a whole domain
+await client.Suppressions.Allowlist.RemoveAsync("example.org", ct);
+```
+
+- A `Value` with an `@` is an address; without one it is a domain.
+- Mailgun accepts one entry per request here, so `AddRangeAsync` sends one request per entry. If it fails
+  midway, the earlier entries are already added.
+- `Reason`, `Type` and `CreatedAt` come from Mailgun and are ignored when adding.
 

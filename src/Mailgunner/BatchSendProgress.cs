@@ -4,6 +4,8 @@ namespace Mailgunner;
 /// A snapshot of a failed or canceled batch. Retrieve it with <see cref="FromException"/> without
 /// changing how transport, HTTP, serialization, or cancellation exceptions are caught.
 /// </summary>
+// Serializable: .NET Framework's Exception.Data throws on a value whose type is not.
+[Serializable]
 public sealed class BatchSendProgress
 {
     private const string ExceptionDataKey = "Mailgunner.BatchSendProgress";

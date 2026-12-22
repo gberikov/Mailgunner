@@ -77,4 +77,58 @@ public class RetryAfterHonoredTests
         var wait = Assert.Single(time.Delays);
         Assert.Equal(TimeSpan.FromMilliseconds(500), wait);
     }
+
+    [Theory]
+    [InlineData(429, 10_000)] // resets 10 s from now
+    [InlineData(420, 10_000)]
+    [InlineData(429, 3_600_000)] // an hour away: clamped to the cap
+    public async Task Rate_limit_reset_is_honored_for_a_send_in_safe_mode(int status, long resetInMs)
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var stub = RejectedOnce(status, (now.ToUnixTimeMilliseconds() + resetInMs).ToString(CultureInfo.InvariantCulture));
+        var time = new RecordingTimeProvider(now);
+        var client = RetryTestHarness.BuildClient(stub, time, configure: o => o.Retry.SendRetryMode = SendRetryMode.Safe);
+
+        await client.SendAsync(RetryTestHarness.NewMessage());
+
+        Assert.Equal(TimeSpan.FromMilliseconds(Math.Min(resetInMs, 30_000)), Assert.Single(time.Delays));
+        Assert.Equal(2, stub.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(429, "soon")]
+    [InlineData(429, "-5")]
+    [InlineData(429, "1")] // in the past
+    [InlineData(429, "9223372036854775807")] // beyond any representable date
+    [InlineData(503, "1767225610000")] // valid, but the failure is not a rate limit
+    public async Task An_unusable_rate_limit_reset_falls_back_to_computed_backoff(int status, string reset)
+    {
+        var time = new RecordingTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var client = RetryTestHarness.BuildClient(
+            RejectedOnce(status, reset), time, configure: o => o.Retry.UseJitter = false);
+
+        await client.SendAsync(RetryTestHarness.NewMessage());
+
+        Assert.Equal(TimeSpan.FromMilliseconds(500), Assert.Single(time.Delays));
+    }
+
+    [Fact]
+    public async Task Retry_after_takes_precedence_over_the_rate_limit_reset()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var stub = RejectedOnce(429, now.AddSeconds(20).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+        stub.RetryAfterSelector = _ => "2";
+        var time = new RecordingTimeProvider(now);
+
+        await RetryTestHarness.BuildClient(stub, time).SendAsync(RetryTestHarness.NewMessage());
+
+        Assert.Equal(TimeSpan.FromSeconds(2), Assert.Single(time.Delays));
+    }
+
+    private static StubHttpMessageHandler RejectedOnce(int status, string rateLimitReset) =>
+        new(HttpStatusCode.OK, RetryTestHarness.SuccessBody)
+        {
+            ResponseSelector = index => index == 0 ? ((HttpStatusCode)status, "{\"message\":\"slow\"}") : null,
+            RateLimitResetSelector = _ => rateLimitReset,
+        };
 }

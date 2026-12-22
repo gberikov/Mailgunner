@@ -6,8 +6,9 @@ namespace Mailgunner.Sample;
 /// each configured address is paired, by position, with one of the illustrative attendees below.
 /// </summary>
 /// <remarks>
-/// The library's batch API is stored-template-only: it emits <c>template</c> + global
-/// <c>t:variables</c> + per-recipient <c>recipient-variables</c> (keyed by bare address). Mailgun's
+/// A batch can carry an inline body or a stored template; this sample uses the template path, which
+/// emits <c>template</c> + global <c>t:variables</c> + per-recipient <c>recipient-variables</c> (keyed
+/// by bare address). Mailgun's
 /// stored Handlebars template reads <c>{{name}}</c>/<c>{{ticket}}</c>/<c>{{link}}</c> from
 /// <c>t:variables</c>, while batch per-recipient values arrive as <c>%recipient.var%</c>. We bridge
 /// the two — with the library as-is — by mapping each template variable to its recipient token in the
