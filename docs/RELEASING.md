@@ -37,12 +37,13 @@ anywhere.
    git push origin v0.1.0
    ```
 
-3. CI runs on the tag: the `build-test` matrix (Linux + Windows, net8.0 and net48 legs) must pass,
-   then `release` packs `Mailgunner.<version>.nupkg` + `.snupkg` (package validation runs on pack),
-   logs in to NuGet via trusted publishing, and pushes both (`--skip-duplicate` makes a re-run
-   safe). If the run fails before the push, nothing was published: fix the failure on `master`,
-   delete the tag locally and on origin (`git tag -d vX.Y.Z && git push origin :refs/tags/vX.Y.Z`),
-   and re-push it to retry.
+3. CI runs on the tag: the `build-test` matrix (Linux + Windows, net10.0 and net48 legs) must pass,
+   then `release` packs `Mailgunner` and `Mailgunner.AspNetCore` with the same version, each as `.nupkg` +
+   `.snupkg` (package validation runs on pack), logs in to NuGet via trusted publishing, and pushes them (`--skip-duplicate` makes a re-run
+   safe). If the run fails before the push, nothing was published. Re-run the job if the cause was
+   transient. Otherwise fix it through `hotfix/*` and release the next patch version: the
+   `version tags` ruleset forbids deleting or moving a pushed tag. CI packs with package validation
+   on every push, so a breaking API change shows up before tagging.
 4. Create the GitHub release for the tag with the changelog section as notes:
 
    ```bash
@@ -56,7 +57,9 @@ anywhere.
 - Untagged local builds produce a `0.1.0-*` height version via `MinVerMinimumMajorMinor`;
   this is expected and never published.
 - After a published tag, set `PackageValidationBaselineVersion` in `Mailgunner.csproj` to that
-  version so later packs fail on breaking API changes.
+  version so later packs fail on breaking API changes, and delete `CompatibilitySuppressions.xml`:
+  it only lists accepted differences from the previous baseline. `Mailgunner.AspNetCore.csproj` has no
+  baseline yet: add the property there after its first release.
 
 ## Safety guarantees
 

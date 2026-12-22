@@ -16,24 +16,13 @@ internal sealed class PageDto<TItem>
     public PagingDto? Paging { get; set; }
 }
 
-/// <summary>The wire <c>paging</c> object. Only <see cref="Next"/> is consumed; the rest round-trip for fidelity.</summary>
+/// <summary>The wire <c>paging</c> object. Only <see cref="Next"/> is consumed.</summary>
 internal sealed class PagingDto
 {
     /// <summary>Gets or sets the opaque next-page URL, present even on the final (empty) page.</summary>
     [System.Text.Json.Serialization.JsonPropertyName("next")]
     public string? Next { get; set; }
 
-    /// <summary>Gets or sets the previous-page URL.</summary>
-    [System.Text.Json.Serialization.JsonPropertyName("previous")]
-    public string? Previous { get; set; }
-
-    /// <summary>Gets or sets the first-page URL.</summary>
-    [System.Text.Json.Serialization.JsonPropertyName("first")]
-    public string? First { get; set; }
-
-    /// <summary>Gets or sets the last-page URL.</summary>
-    [System.Text.Json.Serialization.JsonPropertyName("last")]
-    public string? Last { get; set; }
 }
 
 /// <summary>The wire shape of a bounce entry.</summary>
@@ -81,6 +70,26 @@ internal sealed class ComplaintDto
 
     /// <summary>Gets or sets the recorded timestamp.</summary>
     [System.Text.Json.Serialization.JsonPropertyName("created_at")]
+    public string? CreatedAt { get; set; }
+}
+
+/// <summary>The wire shape of an allowlist entry.</summary>
+internal sealed class AllowlistEntryDto
+{
+    /// <summary>Gets or sets the allowlisted address or domain.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("value")]
+    public string? Value { get; set; }
+
+    /// <summary>Gets or sets the entry type.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("type")]
+    public string? Type { get; set; }
+
+    /// <summary>Gets or sets the recorded reason.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("reason")]
+    public string? Reason { get; set; }
+
+    /// <summary>Gets or sets the recorded timestamp (camel case here, unlike the other lists).</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
     public string? CreatedAt { get; set; }
 }
 

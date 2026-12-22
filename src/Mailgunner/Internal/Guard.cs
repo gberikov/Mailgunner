@@ -15,7 +15,7 @@ internal static class Guard
     public static void NotNull<T>(T? argument, string paramName)
         where T : class
     {
-#if NET8_0_OR_GREATER
+#if NET
         ArgumentNullException.ThrowIfNull(argument, paramName);
 #else
         if (argument is null)

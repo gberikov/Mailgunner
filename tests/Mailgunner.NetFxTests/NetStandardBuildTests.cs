@@ -100,4 +100,74 @@ public class NetStandardBuildTests
 
         Assert.Equal(1, stub.Requests);
     }
+
+    [Fact]
+    public async Task Failed_batch_keeps_its_exception_type_and_progress_on_net_framework()
+    {
+        // .NET Framework's Exception.Data throws ArgumentException on a non-serializable value, which
+        // would replace the real failure and lose the list of already accepted chunks.
+        var stub = new NetFxStubHandler(
+            (HttpStatusCode.OK, "{\"id\":\"<1@mg>\",\"message\":\"Queued.\"}"),
+            (HttpStatusCode.BadRequest, "{\"message\":\"bad\"}"));
+        var batch = new MailgunBatchMessage { From = "noreply@mg.example.com", Text = "Hi" };
+        for (var i = 0; i < 1001; i++)
+        {
+            batch.Recipients.Add(new BatchRecipient($"u{i}@example.com"));
+        }
+
+        var ex = await Assert.ThrowsAsync<MailgunnerException>(
+            () => BuildClient(stub).SendBatchAsync(batch, TestContext.Current.CancellationToken));
+
+        Assert.Equal(400, ex.StatusCode);
+        var progress = BatchSendProgress.FromException(ex);
+        Assert.NotNull(progress);
+        Assert.Equal(1, progress!.FailedChunkIndex);
+        Assert.Equal("<1@mg>", Assert.Single(progress.AcceptedResults).Id);
+    }
+
+    [Fact]
+    public async Task Canceled_batch_surfaces_the_cancellation_on_net_framework()
+    {
+        var batch = new MailgunBatchMessage { From = "noreply@mg.example.com", Text = "Hi" };
+        batch.Recipients.Add(new BatchRecipient("a@example.com"));
+
+        var ex = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => BuildClient(new NetFxStubHandler()).SendBatchAsync(batch, new CancellationToken(canceled: true)));
+
+        Assert.NotNull(BatchSendProgress.FromException(ex));
+    }
+
+    [Fact]
+    public async Task Logs_and_template_paging_work_on_net_framework()
+    {
+        var stub = new NetFxStubHandler(
+            (HttpStatusCode.OK, "{\"items\":[{\"id\":\"1\",\"event\":\"delivered\",\"@timestamp\":\"2024-07-08T16:30:18.530Z\"}],\"pagination\":{}}"),
+            (HttpStatusCode.OK, "{\"items\":[{\"name\":\"a\"}],\"paging\":{\"next\":\"https://api.mailgun.net/v3/x/templates?page=next&p=a\"}}"),
+            (HttpStatusCode.OK, "{\"items\":[],\"paging\":{}}"));
+        var client = BuildClient(stub);
+
+        var page = await client.Logs.ListPageAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var names = new List<string>();
+        await foreach (var template in client.Templates.ListAsync(cancellationToken: TestContext.Current.CancellationToken))
+        {
+            names.Add(template.Name);
+        }
+
+        Assert.Equal(new DateTimeOffset(2024, 7, 8, 16, 30, 18, 530, TimeSpan.Zero), Assert.Single(page.Items).Timestamp);
+        Assert.Equal("a", Assert.Single(names));
+        Assert.Equal(3, stub.Requests);
+    }
+
+    [Fact]
+    public void Webhook_parsing_works_on_net_framework()
+    {
+        // The timestamp takes the string parsing path, which differs between the frameworks.
+        Assert.True(MailgunWebhook.TryParse(
+            "{\"event-data\":{\"event\":\"failed\",\"id\":\"1\",\"timestamp\":1529006854.329574,\"user-variables\":{\"tx\":\"a\"}}}",
+            out var webhook));
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1529006854).AddTicks(3295740), webhook!.Event.Timestamp);
+        Assert.Equal("a", webhook.Event.UserVariables["tx"]);
+        Assert.False(MailgunWebhook.TryParse("{\"event\":\"failed\",\"id\":\"\\ud800\"}", out _));
+    }
 }

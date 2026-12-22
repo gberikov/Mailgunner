@@ -142,4 +142,33 @@ public class CustomHeadersVariablesTests
         await Assert.ThrowsAsync<System.ArgumentException>(() => client.SendAsync(message));
         Assert.Empty(stub.Requests);
     }
+
+    [Theory]
+    [InlineData("город")]
+    [InlineData("a\"b")]
+    public async Task Variable_name_that_would_be_rewritten_on_the_wire_throws_before_any_request(string name)
+    {
+        var (client, stub) = BuildClient();
+        var message = NewMessage();
+        message.Options.CustomVariables[name] = "value";
+
+        await Assert.ThrowsAsync<System.ArgumentException>(() => client.SendAsync(message));
+
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task A_null_variable_value_is_rejected_by_name()
+    {
+        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, "{}");
+        using var provider = Retry.RetryTestHarness.BuildProvider(stub);
+        var message = Retry.RetryTestHarness.NewMessage();
+        message.Options.CustomVariables["campaign"] = null!;
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(
+            () => provider.GetRequiredService<IMailgunnerClient>().SendAsync(message));
+
+        Assert.Contains("campaign", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(stub.Requests);
+    }
 }

@@ -16,17 +16,21 @@ public class WebhooksLiveTests
         const WebhookEventType type = WebhookEventType.TemporaryFail;
         var url = $"https://example.com/hooks/{Guid.NewGuid():N}";
 
-        // Snapshot whatever is already registered for this event type (there is no way to
-        // namespace a webhook the way a random suppression address namespaces itself — it is one
-        // whole-domain registration per event type) so it can be restored, not destroyed.
-        WebhookRegistration? previous = null;
+        // A webhook is one whole-domain registration per event type, so it cannot be namespaced the way
+        // a random suppression address is. Never touch one this test did not create.
+        var inUse = true;
         try
         {
-            previous = await client.Webhooks.GetAsync(type, ct);
-            await client.Webhooks.DeleteAsync(type, ct);
+            await client.Webhooks.GetAsync(type, ct);
         }
         catch (MailgunnerException getEx) when (getEx.StatusCode == 404)
         {
+            inUse = false;
+        }
+
+        if (inUse)
+        {
+            Assert.Skip($"The domain already has a {type} webhook; use a domain without one.");
         }
 
         try
@@ -46,13 +50,8 @@ public class WebhooksLiveTests
         }
         finally
         {
-            // Restore the pre-existing registration (if any); otherwise leave it deleted, which is
-            // the state it was already in. Best-effort: never lets a restore failure mask the
-            // assertions above.
-            if (previous is { } original)
-            {
-                await Live.CleanupAsync(() => client.Webhooks.CreateAsync(type, original.Urls, ct));
-            }
+            // Not ct: the cleanup must also run after the test was canceled.
+            await Live.CleanupAsync(() => client.Webhooks.DeleteAsync(type, CancellationToken.None));
         }
     }
 }

@@ -153,4 +153,53 @@ public class BatchProgressTests
 
         return batch;
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task An_invalid_option_is_a_validation_error_without_progress(int recipients)
+    {
+        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, Accepted);
+        using var provider = BuildProvider(stub);
+        var batch = new MailgunBatchMessage { From = "a@example.com", Text = "Hi" };
+        for (var i = 0; i < recipients; i++)
+        {
+            batch.Recipients.Add(new BatchRecipient($"user{i}@example.com"));
+        }
+
+        batch.Options.CustomHeaders["bad name"] = "x";
+
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => Client(provider).SendBatchAsync(batch));
+
+        Assert.Null(BatchSendProgress.FromException(ex));
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task Template_variables_are_serialized_once_for_the_whole_batch()
+    {
+        var stub = new StubHttpMessageHandler(HttpStatusCode.OK, Accepted);
+        using var provider = BuildProvider(stub);
+        var batch = new MailgunBatchMessage { Template = "t" };
+        for (var i = 0; i < 1001; i++)
+        {
+            batch.Recipients.Add(new BatchRecipient($"user{i}@example.com"));
+        }
+
+        batch.TemplateVariables["counter"] = new Counter();
+
+        await Client(provider).SendBatchAsync(batch);
+
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.All(stub.Requests, r => Assert.Equal(
+            "{\"counter\":{\"Value\":1}}", Assert.Single(r.FormData, f => f.Name == "t:variables").Value));
+    }
+
+    /// <summary>A value that changes on every read, so a second serialization would be visible.</summary>
+    private sealed class Counter
+    {
+        private int _reads;
+
+        public int Value => ++_reads;
+    }
 }

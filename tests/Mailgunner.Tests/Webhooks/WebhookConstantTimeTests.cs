@@ -3,7 +3,7 @@ using Xunit;
 namespace Mailgunner.Tests.Webhooks;
 
 // The constant-time guarantee is provided by construction — CryptographicOperations.FixedTimeEquals
-// on net8.0 and a fixed-width XOR-accumulate comparison on netstandard2.0 — and confirmed by review,
+// on net10.0 and a fixed-width XOR-accumulate comparison on netstandard2.0 — and confirmed by review,
 // not by wall-clock timing (which is not a reliable unit measurement). These tests lock the
 // observable behavior: a correct-length wrong signature is rejected regardless of WHERE it first
 // differs from the expected value, proving the comparison does not short-circuit on the first

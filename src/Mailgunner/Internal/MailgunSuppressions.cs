@@ -1,35 +1,48 @@
 namespace Mailgunner.Internal;
 
 /// <summary>
-/// Default <see cref="IMailgunSuppressions"/> implementation. Constructs the three typed
-/// <see cref="MailgunSuppressionList{TEntry, TDto, TAddDto}"/> instances over the client's configured
+/// Default <see cref="IMailgunSuppressions"/> implementation. Constructs the typed
+/// <see cref="MailgunSuppressionList{TEntry, TDto}"/> instances over the client's configured
 /// <see cref="HttpClient"/> and sending domain, supplying each with its list segment,
-/// DTO-to-model projection, entry-to-add-body factory, and source-generated JSON metadata.
+/// DTO-to-model projection, add-body factory, and source-generated JSON metadata.
 /// </summary>
 internal sealed class MailgunSuppressions : IMailgunSuppressions
 {
+    /// <summary>The Mailgun-documented maximum number of add entries accepted per JSON-array request.</summary>
+    private const int MaxAddPerRequest = 1000;
+
     /// <summary>Initializes a new instance of the <see cref="MailgunSuppressions"/> class.</summary>
     /// <param name="httpClient">The configured typed HTTP client (region base URL + Basic auth).</param>
     /// <param name="domain">The sending domain (already trimmed).</param>
     public MailgunSuppressions(HttpClient httpClient, string domain)
     {
-        Bounces = new MailgunSuppressionList<Bounce, BounceDto, AddBounceDto>(
-            httpClient, domain, "bounces", ProjectBounce, ToAddBounce, static b => b.Address,
+        Bounces = new MailgunSuppressionList<Bounce, BounceDto>(
+            httpClient, domain, "bounces", ProjectBounce,
+            static entries => JsonArray(entries, ToAddBounce, SuppressionJsonContext.Default.ListAddBounceDto),
+            MaxAddPerRequest, static b => b.Address,
             SuppressionJsonContext.Default.PageDtoBounceDto,
-            SuppressionJsonContext.Default.BounceDto,
-            SuppressionJsonContext.Default.ListAddBounceDto);
+            SuppressionJsonContext.Default.BounceDto);
 
-        Unsubscribes = new MailgunSuppressionList<Unsubscribe, UnsubscribeDto, AddUnsubscribeDto>(
-            httpClient, domain, "unsubscribes", ProjectUnsubscribe, ToAddUnsubscribe, static u => u.Address,
+        Unsubscribes = new MailgunSuppressionList<Unsubscribe, UnsubscribeDto>(
+            httpClient, domain, "unsubscribes", ProjectUnsubscribe,
+            static entries => JsonArray(entries, ToAddUnsubscribe, SuppressionJsonContext.Default.ListAddUnsubscribeDto),
+            MaxAddPerRequest, static u => u.Address,
             SuppressionJsonContext.Default.PageDtoUnsubscribeDto,
-            SuppressionJsonContext.Default.UnsubscribeDto,
-            SuppressionJsonContext.Default.ListAddUnsubscribeDto);
+            SuppressionJsonContext.Default.UnsubscribeDto);
 
-        Complaints = new MailgunSuppressionList<Complaint, ComplaintDto, AddComplaintDto>(
-            httpClient, domain, "complaints", ProjectComplaint, ToAddComplaint, static c => c.Address,
+        Complaints = new MailgunSuppressionList<Complaint, ComplaintDto>(
+            httpClient, domain, "complaints", ProjectComplaint,
+            static entries => JsonArray(entries, ToAddComplaint, SuppressionJsonContext.Default.ListAddComplaintDto),
+            MaxAddPerRequest, static c => c.Address,
             SuppressionJsonContext.Default.PageDtoComplaintDto,
-            SuppressionJsonContext.Default.ComplaintDto,
-            SuppressionJsonContext.Default.ListAddComplaintDto);
+            SuppressionJsonContext.Default.ComplaintDto);
+
+        // This endpoint takes form fields, one entry per request.
+        Allowlist = new MailgunSuppressionList<AllowlistEntry, AllowlistEntryDto>(
+            httpClient, domain, "whitelists", ProjectAllowlistEntry, ToAllowlistForm,
+            maxAddPerRequest: 1, static a => a.Value,
+            SuppressionJsonContext.Default.PageDtoAllowlistEntryDto,
+            SuppressionJsonContext.Default.AllowlistEntryDto);
     }
 
     /// <inheritdoc />
@@ -40,6 +53,34 @@ internal sealed class MailgunSuppressions : IMailgunSuppressions
 
     /// <inheritdoc />
     public ISuppressionList<Complaint> Complaints { get; }
+
+    /// <inheritdoc />
+    public ISuppressionList<AllowlistEntry> Allowlist { get; }
+
+    private static StringContent JsonArray<TEntry, TAddDto>(
+        IReadOnlyList<TEntry> entries,
+        Func<TEntry, TAddDto> toBody,
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<TAddDto>> typeInfo) =>
+        new(
+            System.Text.Json.JsonSerializer.Serialize(entries.Select(toBody).ToList(), typeInfo),
+            System.Text.Encoding.UTF8,
+            "application/json");
+
+    private static MultipartFormDataContent ToAllowlistForm(IReadOnlyList<AllowlistEntry> entries)
+    {
+        var value = entries[0].Value;
+        var content = new MultipartFormDataContent();
+        MailgunHttp.AddField(content, value.LastIndexOf('@') >= 0 ? "address" : "domain", value);
+        return content;
+    }
+
+    private static AllowlistEntry ProjectAllowlistEntry(AllowlistEntryDto dto) => new()
+    {
+        Value = dto.Value ?? string.Empty,
+        Type = dto.Type,
+        Reason = dto.Reason,
+        CreatedAt = SuppressionTime.Parse(dto.CreatedAt),
+    };
 
     private static Bounce ProjectBounce(BounceDto dto) => new()
     {

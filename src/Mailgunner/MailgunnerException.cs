@@ -109,7 +109,7 @@ public sealed class MailgunnerException : Exception
                 return text;
             }
 
-#if NET8_0_OR_GREATER
+#if NET
             return string.Concat(text.AsSpan(0, MaxServiceMessageLength), "…");
 #else
             return text.Substring(0, MaxServiceMessageLength) + "…";

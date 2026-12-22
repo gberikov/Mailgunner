@@ -81,4 +81,26 @@ public class SuppressionCursorValidationTests
         Assert.Equal(valid, stub.Requests[0].RequestUri!.ToString());
         Assert.False(page.HasMore);
     }
+
+    [Fact]
+    public async Task Cursor_with_a_differently_cased_domain_is_followed()
+    {
+        var (client, stub) = BuildClient();
+
+        await client.Suppressions.Bounces.ListPageAsync("https://api.mailgun.net/v3/MG.Example.com/bounces?page=next&p=2");
+
+        Assert.Single(stub.Requests);
+    }
+
+    [Theory]
+    [InlineData("https://api.mailgun.net/v3/mg.example.com/bouncesX?page=next")]
+    [InlineData("https://api.mailgun.net/v3/mg.example.com/bounces/..%2fcomplaints?page=next")]
+    [InlineData("https://user:secret@api.mailgun.net/v3/mg.example.com/bounces?page=next")]
+    public async Task Cursor_that_only_resembles_this_list_is_rejected_before_any_request(string cursor)
+    {
+        var (client, stub) = BuildClient();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.Suppressions.Bounces.ListPageAsync(cursor));
+        Assert.Empty(stub.Requests);
+    }
 }

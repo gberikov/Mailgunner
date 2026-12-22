@@ -9,7 +9,7 @@ internal static class MailgunRequestMarkers
 {
     private const string SendKeyName = "Mailgunner.IsSend";
 
-#if NET8_0_OR_GREATER
+#if NET
     private static readonly HttpRequestOptionsKey<bool> SendKey = new(SendKeyName);
 
     public static void MarkAsSend(HttpRequestMessage request) => request.Options.Set(SendKey, true);

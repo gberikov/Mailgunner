@@ -178,4 +178,29 @@ public class TemplateSendTests
         Assert.DoesNotContain(SendingKey, ex.ResponseBody);
         Assert.DoesNotContain(SendingKey, ex.Message);
     }
+
+    [Fact]
+    public async Task Non_ascii_variables_are_sent_unescaped_and_round_trip()
+    {
+        const string value = "Привет, Әсем \"<b>\" \\ 🎉\r\n";
+        var (client, stub) = BuildClient();
+        var message = NewTemplatedMessage();
+        message.TemplateVariables["name"] = value;
+        await client.SendAsync(message);
+        var global = FieldValue(stub, "t:variables")!;
+
+        var batch = new MailgunBatchMessage { From = "noreply@mg.example.com", Template = "welcome" };
+        var recipient = new BatchRecipient("alice@example.com");
+        recipient.Variables["name"] = value;
+        batch.Recipients.Add(recipient);
+        await client.SendBatchAsync(batch);
+        var perRecipient = FieldValue(stub, "recipient-variables")!;
+
+        Assert.Contains("Привет, Әсем", global);
+        Assert.Contains("Привет, Әсем", perRecipient);
+        using var globalJson = JsonDocument.Parse(global);
+        using var recipientJson = JsonDocument.Parse(perRecipient);
+        Assert.Equal(value, globalJson.RootElement.GetProperty("name").GetString());
+        Assert.Equal(value, recipientJson.RootElement.GetProperty("alice@example.com").GetProperty("name").GetString());
+    }
 }

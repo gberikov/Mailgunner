@@ -8,9 +8,9 @@ namespace Mailgunner.Internal;
 
 /// <summary>
 /// A <see cref="DelegatingHandler"/> that wraps every outbound request in a Polly v8 resilience
-/// pipeline: retryable statuses (<c>429</c>/<c>408</c>/<c>5xx</c>) and transient transport failures
+/// pipeline: retryable statuses (<c>429</c>/<c>420</c>/<c>408</c>/<c>5xx</c>) and transient transport failures
 /// are retried with a capped exponential backoff plus bounded additive jitter, a server
-/// <c>Retry-After</c> header takes precedence for that attempt, and the caller's
+/// <c>Retry-After</c> or <c>X-RateLimit-Reset</c> header takes precedence for that attempt, and the caller's
 /// <see cref="CancellationToken"/> abandons a pending wait promptly. When the finite retry budget is
 /// spent and the outcome is still failing, a single Warning exhaustion record is logged (status or
 /// exception type and attempt count only — never the sending key or request body).
@@ -30,6 +30,8 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
 
     private static readonly ResiliencePropertyKey<bool> IsSendKey = new("Mailgunner.IsSend");
 
+    private static readonly ResiliencePropertyKey<RetryPolicyOptions> RetryKey = new("Mailgunner.Retry");
+
     private static readonly Action<ILogger, int, string, Exception?> LogRetriesExhausted =
         LoggerMessage.Define<int, string>(
             LogLevel.Warning,
@@ -38,7 +40,7 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
 
     private readonly ResiliencePipeline<HttpResponseMessage> _pipeline;
     private readonly TimeProvider _timeProvider;
-    private readonly RetryPolicyOptions _options;
+    private readonly Func<RetryPolicyOptions> _currentRetry;
     private readonly ILogger<MailgunResilienceHandler> _logger;
     private readonly IRetryRandom _random;
 
@@ -61,42 +63,36 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MailgunResilienceHandler"/> class from explicit
-    /// retry tuning. Used when constructing a per-name handler whose tuning comes from a named options
-    /// instance (<c>IOptionsMonitor.Get(name).Retry</c>) rather than the unnamed
-    /// <see cref="IOptions{TOptions}"/>.
+    /// Initializes a new instance of the <see cref="MailgunResilienceHandler"/> class for a named client.
+    /// The tuning is read once per request, not once per handler: the HTTP client factory keeps a
+    /// handler for minutes, and a send must not follow a policy the configuration no longer holds.
     /// </summary>
     /// <param name="timeProvider">The time provider used for all waits and HTTP-date math.</param>
-    /// <param name="retry">The retry tuning for this client.</param>
+    /// <param name="currentRetry">Returns the retry tuning in force now.</param>
     /// <param name="logger">The logger used to emit the exhaustion record.</param>
     /// <param name="random">The (seedable) jitter source.</param>
     internal MailgunResilienceHandler(
         TimeProvider timeProvider,
-        RetryPolicyOptions retry,
+        Func<RetryPolicyOptions> currentRetry,
         ILogger<MailgunResilienceHandler> logger,
         IRetryRandom random)
     {
         Guard.NotNull(timeProvider, nameof(timeProvider));
-        Guard.NotNull(retry, nameof(retry));
+        Guard.NotNull(currentRetry, nameof(currentRetry));
         Guard.NotNull(logger, nameof(logger));
         Guard.NotNull(random, nameof(random));
 
-        if (retry.SendRetryMode is not (SendRetryMode.Safe or SendRetryMode.Full))
-        {
-            throw new ArgumentOutOfRangeException(nameof(retry), "The send retry mode must be Safe or Full.");
-        }
-
         _timeProvider = timeProvider;
-        _options = retry;
+        _currentRetry = currentRetry;
         _logger = logger;
         _random = random;
         _pipeline = BuildPipeline();
     }
 
-    private static RetryPolicyOptions RetryOf(IOptions<MailgunnerOptions> options)
+    private static Func<RetryPolicyOptions> RetryOf(IOptions<MailgunnerOptions> options)
     {
         Guard.NotNull(options, nameof(options));
-        return options.Value.Retry;
+        return () => options.Value.Retry;
     }
 
     /// <inheritdoc />
@@ -105,8 +101,10 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
     {
         Guard.NotNull(request, nameof(request));
 
+        var retry = _currentRetry();
         var context = ResilienceContextPool.Shared.Get(cancellationToken);
         var counter = new AttemptCounter();
+        context.Properties.Set(RetryKey, retry);
         context.Properties.Set(AttemptCounterKey, counter);
         context.Properties.Set(IsSendKey, MailgunRequestMarkers.IsSend(request));
 
@@ -114,12 +112,12 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
         {
             var response = await _pipeline
                 .ExecuteAsync(
-                    async ctx => await SendAttemptAsync(request, ctx.CancellationToken).ConfigureAwait(false),
+                    async ctx => await SendAttemptAsync(request, retry.AttemptTimeout, ctx.CancellationToken).ConfigureAwait(false),
                     context)
                 .ConfigureAwait(false);
 
-            if (_options.MaxRetryAttempts > 0
-                && counter.Retries >= _options.MaxRetryAttempts
+            if (retry.MaxRetryAttempts > 0
+                && counter.Retries >= retry.MaxRetryAttempts
                 && RetryClassification.IsRetryableStatus((int)response.StatusCode))
             {
                 LogRetriesExhausted(
@@ -132,8 +130,8 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
             return response;
         }
         catch (Exception ex) when (
-            _options.MaxRetryAttempts > 0
-            && counter.Retries >= _options.MaxRetryAttempts
+            retry.MaxRetryAttempts > 0
+            && counter.Retries >= retry.MaxRetryAttempts
             && RetryClassification.IsTransientTransport(ex, cancellationToken))
         {
             LogRetriesExhausted(_logger, counter.Retries + 1, ex.GetType().Name, null);
@@ -150,10 +148,11 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
     /// <see cref="TimeoutException"/> (retryable under the full policy); the caller's own cancellation
     /// propagates unchanged.
     /// </summary>
-    private async Task<HttpResponseMessage> SendAttemptAsync(HttpRequestMessage request, CancellationToken callerToken)
+    private async Task<HttpResponseMessage> SendAttemptAsync(
+        HttpRequestMessage request, TimeSpan timeout, CancellationToken callerToken)
     {
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
-        attempt.CancelAfter(_options.AttemptTimeout);
+        attempt.CancelAfter(timeout);
         try
         {
             return await base.SendAsync(request, attempt.Token).ConfigureAwait(false);
@@ -161,24 +160,20 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
         catch (OperationCanceledException ex) when (attempt.IsCancellationRequested && !callerToken.IsCancellationRequested)
         {
             throw new TimeoutException(
-                $"The Mailgun request attempt exceeded the attempt timeout of {_options.AttemptTimeout}.", ex);
+                $"The Mailgun request attempt exceeded the attempt timeout of {timeout}.", ex);
         }
     }
 
     private ResiliencePipeline<HttpResponseMessage> BuildPipeline()
     {
-        // A zero budget disables retry; Polly requires at least one attempt, so use a pass-through.
-        if (_options.MaxRetryAttempts <= 0)
-        {
-            return ResiliencePipeline<HttpResponseMessage>.Empty;
-        }
-
+        // The pipeline outlives a configuration change, so it allows the largest budget and
+        // ShouldRetry applies the one in force for the request.
         var retry = new RetryStrategyOptions<HttpResponseMessage>
         {
-            ShouldHandle = args => new ValueTask<bool>(ShouldRetry(args.Outcome, args.Context)),
-            MaxRetryAttempts = _options.MaxRetryAttempts,
+            ShouldHandle = args => new ValueTask<bool>(ShouldRetry(args.Outcome, args.AttemptNumber, args.Context)),
+            MaxRetryAttempts = RetryPolicyOptions.MaxAllowedRetryAttempts,
             DelayGenerator = args =>
-                new ValueTask<TimeSpan?>(ComputeDelay(args.Outcome, args.AttemptNumber)),
+                new ValueTask<TimeSpan?>(ComputeDelay(args.Outcome, args.AttemptNumber, RetryOf(args.Context))),
             OnRetry = args =>
             {
                 if (args.Context.Properties.TryGetValue(AttemptCounterKey, out var counter))
@@ -195,16 +190,26 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
             .Build();
     }
 
-    private bool ShouldRetry(Outcome<HttpResponseMessage> outcome, ResilienceContext context)
+    private static RetryPolicyOptions RetryOf(ResilienceContext context) =>
+        context.Properties.GetValue(RetryKey, null!);
+
+    private static bool ShouldRetry(
+        Outcome<HttpResponseMessage> outcome, int attemptNumber, ResilienceContext context)
     {
+        var retry = RetryOf(context);
+        if (attemptNumber >= retry.MaxRetryAttempts)
+        {
+            return false;
+        }
+
         var isSend = context.Properties.TryGetValue(IsSendKey, out var send) && send;
         if (isSend)
         {
-            switch (_options.SendRetryMode)
+            switch (retry.SendRetryMode)
             {
                 case SendRetryMode.Safe:
                     // A send is not idempotent: retry only a rate-limit rejection.
-                    return outcome.Result is { } rejected && (int)rejected.StatusCode == 429;
+                    return outcome.Result is { } rejected && RetryClassification.IsRateLimited((int)rejected.StatusCode);
                 case SendRetryMode.Full:
                     break;
                 default:
@@ -221,21 +226,28 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
             && RetryClassification.IsRetryableStatus((int)response.StatusCode);
     }
 
-    private TimeSpan? ComputeDelay(Outcome<HttpResponseMessage> outcome, int attemptNumber)
+    private TimeSpan? ComputeDelay(Outcome<HttpResponseMessage> outcome, int attemptNumber, RetryPolicyOptions retry)
     {
-        // A server Retry-After on a retryable response takes precedence (clamped to the cap).
+        // A wait requested by the server takes precedence (clamped to the cap).
         if (outcome.Result is { } response)
         {
-            var retryAfter = RetryClassification.ParseRetryAfter(
-                response.Headers.RetryAfter, _timeProvider.GetUtcNow());
-            if (retryAfter is { } requested)
+            var now = _timeProvider.GetUtcNow();
+            var requested = RetryClassification.ParseRetryAfter(response.Headers.RetryAfter, now);
+
+            // Mailgun can send the reset time with any response; it explains the failure only for a rate limit.
+            if (requested is null && RetryClassification.IsRateLimited((int)response.StatusCode))
             {
-                return RetryClassification.Cap(requested, _options.MaxSingleWait);
+                requested = RetryClassification.ParseRateLimitReset(response.Headers, now);
+            }
+
+            if (requested is { } wait)
+            {
+                return RetryClassification.Cap(wait, retry.MaxSingleWait);
             }
         }
 
         // Fallback: exponential base growth plus bounded additive jitter, then cap.
-        return ComputeBackoffDelay(attemptNumber);
+        return ComputeBackoffDelay(retry, attemptNumber);
     }
 
     /// <summary>
@@ -248,13 +260,14 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
     /// end-to-end, since a wait that long exceeds what <see cref="Task.Delay(TimeSpan)"/> itself can
     /// schedule.
     /// </summary>
+    /// <param name="retry">The retry tuning in force for the request.</param>
     /// <param name="attemptNumber">The 0-based retry attempt number.</param>
     /// <returns>The computed, capped wait.</returns>
-    internal TimeSpan ComputeBackoffDelay(int attemptNumber)
+    internal TimeSpan ComputeBackoffDelay(RetryPolicyOptions retry, int attemptNumber)
     {
-        var capTicks = (double)_options.MaxSingleWait.Ticks;
-        var baseTicks = Math.Min(_options.BaseDelay.Ticks * Math.Pow(2, attemptNumber), capTicks);
-        var jitterTicks = _options.UseJitter ? baseTicks * _random.NextDouble() * JitterFraction : 0d;
+        var capTicks = (double)retry.MaxSingleWait.Ticks;
+        var baseTicks = Math.Min(retry.BaseDelay.Ticks * Math.Pow(2, attemptNumber), capTicks);
+        var jitterTicks = retry.UseJitter ? baseTicks * _random.NextDouble() * JitterFraction : 0d;
         var totalTicks = baseTicks + jitterTicks;
 
         // capTicks may itself be the double rounding of long.MaxValue up to exactly 2^63 (when
@@ -263,7 +276,7 @@ internal sealed class MailgunResilienceHandler : DelegatingHandler
         // ever casting a value that could round up to (or past) that boundary — an unchecked cast
         // there would silently wrap to a large negative TimeSpan instead of throwing.
         return totalTicks >= capTicks
-            ? _options.MaxSingleWait
+            ? retry.MaxSingleWait
             : TimeSpan.FromTicks((long)totalTicks);
     }
 
