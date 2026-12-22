@@ -4,8 +4,9 @@
     <IsPackable>true</IsPackable>
     <Description>ASP.NET Core endpoint for Mailgun event webhooks: reads the body, verifies the signature, and hands your code a typed event. Companion of the Mailgunner package.</Description>
     <PackageTags>mailgun;sinch;email;webhook;aspnetcore</PackageTags>
-    <!-- After the first release add PackageValidationBaselineVersion, as in Mailgunner.csproj. -->
+    <!-- Bump the baseline after every release, together with the one in Mailgunner.csproj. -->
     <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.3.0</PackageValidationBaselineVersion>
     <!-- See Mailgunner.csproj: pinned transitives must not become published dependencies. -->
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>

@@ -6,13 +6,10 @@
 
     <!-- Validates the net10.0 and netstandard2.0 surfaces against each other on pack, and
          against the last published version, so a breaking API change fails the pack. Bump the
-         baseline to the version just released after every release. CompatibilitySuppressions.xml
-         accepts two known differences: 0.2.0 had a net8.0 asset, now served by netstandard2.0, where
-         enums do not implement ISpanFormattable (CP0008); and IMailgunnerClient,
-         IMailgunSuppressions and IMailgunWebhooks gained members, which only their own implementers notice (CP0006;
-         netstandard2.0 has no default interface members to soften it). Delete that file when the baseline is bumped. -->
+         baseline to the version just released after every release, and delete CompatibilitySuppressions.xml
+         if there is one: it accepts differences from the previous baseline. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.2.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.3.0</PackageValidationBaselineVersion>
 
     <!-- Transitive pinning is on repository-wide (Directory.Packages.props), which is right for
          the test projects but wrong here: it promotes any transitive that happens to have a
