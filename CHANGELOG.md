@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding to `client.Suppressions.Unsubscribes` and `client.Suppressions.Complaints` always failed with HTTP 400
+  "Missing mandatory parameter: address": Mailgun rejects a JSON content type with a `charset` there.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
