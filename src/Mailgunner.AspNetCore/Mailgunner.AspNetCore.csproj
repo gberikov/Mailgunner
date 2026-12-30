@@ -6,7 +6,7 @@
     <PackageTags>mailgun;sinch;email;webhook;aspnetcore</PackageTags>
     <!-- Bump the baseline after every release, together with the one in Mailgunner.csproj. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.3.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.3.1</PackageValidationBaselineVersion>
     <!-- See Mailgunner.csproj: pinned transitives must not become published dependencies. -->
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>

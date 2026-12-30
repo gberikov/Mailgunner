@@ -9,7 +9,7 @@
          baseline to the version just released after every release, and delete CompatibilitySuppressions.xml
          if there is one: it accepts differences from the previous baseline. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.3.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.3.1</PackageValidationBaselineVersion>
 
     <!-- Transitive pinning is on repository-wide (Directory.Packages.props), which is right for
          the test projects but wrong here: it promotes any transitive that happens to have a
