@@ -38,6 +38,33 @@ public class SuppressionsLiveTests
     }
 
     [Fact]
+    public async Task Complaint_add_get_remove_round_trip()
+    {
+        if (Live.Client is null)
+        {
+            Assert.Skip(Live.NotConfigured);
+        }
+        var ct = TestContext.Current.CancellationToken;
+        var client = Live.Client!;
+        var address = $"live-{Guid.NewGuid():N}@example.com";
+
+        try
+        {
+            await client.Suppressions.Complaints.AddAsync(new Complaint { Address = address }, ct);
+
+            Assert.Equal(address, (await client.Suppressions.Complaints.GetAsync(address, ct)).Address);
+        }
+        finally
+        {
+            // Best-effort: never lets a cleanup failure mask the assertion above.
+            await Live.CleanupAsync(() => client.Suppressions.Complaints.RemoveAsync(address, CancellationToken.None));
+        }
+
+        var ex = await Assert.ThrowsAsync<MailgunnerException>(() => client.Suppressions.Complaints.GetAsync(address, ct));
+        Assert.Equal(404, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task Unsubscribe_add_range_and_clear_entries()
     {
         if (Live.Client is null)
