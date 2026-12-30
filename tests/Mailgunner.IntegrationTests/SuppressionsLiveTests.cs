@@ -48,6 +48,7 @@ public class SuppressionsLiveTests
         var client = Live.Client!;
         var a = $"live-{Guid.NewGuid():N}@example.com";
         var b = $"live-{Guid.NewGuid():N}@example.com";
+        var untagged = $"live-{Guid.NewGuid():N}@example.com";
         var allTags = new[] { "*" };
         var newsletterTags = new[] { "newsletter" };
 
@@ -57,16 +58,20 @@ public class SuppressionsLiveTests
             {
                 new Unsubscribe { Address = a, Tags = allTags },
                 new Unsubscribe { Address = b, Tags = newsletterTags },
+                new Unsubscribe { Address = untagged },
             }, ct);
 
             Assert.Equal(a, (await client.Suppressions.Unsubscribes.GetAsync(a, ct)).Address);
+            Assert.Equal(newsletterTags, (await client.Suppressions.Unsubscribes.GetAsync(b, ct)).Tags);
+            Assert.Equal(untagged, (await client.Suppressions.Unsubscribes.GetAsync(untagged, ct)).Address);
         }
         finally
         {
-            // Each removal is isolated: one throwing does not stop the other from being attempted,
-            // and neither can mask the assertion above.
+            // Each removal is isolated: one throwing does not stop the others from being attempted,
+            // and none can mask the assertions above.
             await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(a, CancellationToken.None));
             await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(b, CancellationToken.None));
+            await Live.CleanupAsync(() => client.Suppressions.Unsubscribes.RemoveAsync(untagged, CancellationToken.None));
         }
     }
 }

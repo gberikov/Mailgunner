@@ -60,11 +60,16 @@ internal sealed class MailgunSuppressions : IMailgunSuppressions
     private static StringContent JsonArray<TEntry, TAddDto>(
         IReadOnlyList<TEntry> entries,
         Func<TEntry, TAddDto> toBody,
-        System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<TAddDto>> typeInfo) =>
-        new(
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<TAddDto>> typeInfo)
+    {
+        var content = new StringContent(
             System.Text.Json.JsonSerializer.Serialize(entries.Select(toBody).ToList(), typeInfo),
-            System.Text.Encoding.UTF8,
-            "application/json");
+            System.Text.Encoding.UTF8);
+
+        // With "; charset=utf-8" Mailgun does not read the body as JSON and answers 400 "Missing mandatory parameter: address".
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        return content;
+    }
 
     private static MultipartFormDataContent ToAllowlistForm(IReadOnlyList<AllowlistEntry> entries)
     {
