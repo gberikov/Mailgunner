@@ -14,6 +14,12 @@ updates:
     target-branch: "develop"
     schedule:
       interval: "weekly"
+    groups:
+      # xunit.v3 pins Microsoft.Testing.Platform, and the TRX extension must match it: one pull request for both.
+      test-stack:
+        patterns:
+          - "xunit.v3"
+          - "Microsoft.Testing.*"
     ignore:
       # The library's own runtime dependencies declare the LOWEST version it needs, because a
       # library's floor is imposed on every consumer: System.Text.Json 10.0.x is in-box on net10.0

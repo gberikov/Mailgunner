@@ -37,6 +37,21 @@ public class SuppressionAddTests
     }
 
     [Fact]
+    public async Task Add_sends_the_json_content_type_without_a_charset()
+    {
+        var (client, stub) = BuildClient();
+
+        await client.Suppressions.Bounces.AddAsync(new Bounce { Address = "a@x.com" });
+        Assert.Equal("application/json", stub.LastRequest!.Content!.Headers.ContentType!.ToString());
+
+        await client.Suppressions.Unsubscribes.AddAsync(new Unsubscribe { Address = "a@x.com" });
+        Assert.Equal("application/json", stub.LastRequest!.Content!.Headers.ContentType!.ToString());
+
+        await client.Suppressions.Complaints.AddAsync(new Complaint { Address = "a@x.com" });
+        Assert.Equal("application/json", stub.LastRequest!.Content!.Headers.ContentType!.ToString());
+    }
+
+    [Fact]
     public async Task AddRange_posts_all_entries_in_one_json_array()
     {
         var (client, stub) = BuildClient();

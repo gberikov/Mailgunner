@@ -56,10 +56,10 @@ anywhere.
   stable version.
 - Untagged local builds produce a `0.1.0-*` height version via `MinVerMinimumMajorMinor`;
   this is expected and never published.
-- After a published tag, set `PackageValidationBaselineVersion` in `Mailgunner.csproj` to that
-  version so later packs fail on breaking API changes, and delete `CompatibilitySuppressions.xml`:
-  it only lists accepted differences from the previous baseline. `Mailgunner.AspNetCore.csproj` has no
-  baseline yet: add the property there after its first release.
+- After a published tag, set `PackageValidationBaselineVersion` in `Mailgunner.csproj` and
+  `Mailgunner.AspNetCore.csproj` to that version so later packs fail on breaking API changes, and delete
+  `CompatibilitySuppressions.xml` where there is one: it only lists accepted differences from the previous
+  baseline.
 
 ## Safety guarantees
 
